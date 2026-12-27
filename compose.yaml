@@ -1,0 +1,207 @@
+name: securecloud-guardian
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-node: &node
+  <<: *hardened
+  build: { context: storage-node, target: run }
+  image: securecloud-guardian/storage-node
+  networks: [nodes]
+  mem_limit: 128m
+  depends_on:
+    init: { condition: service_completed_successfully }
+  healthcheck:
+    test: ["CMD", "python", "-m", "app.healthcheck"]
+    interval: 10s
+    timeout: 5s
+    start_period: 20s
+    start_interval: 1s
+
+services:
+  web:
+    <<: *hardened
+    build: { context: frontend, target: run }
+    image: securecloud-guardian/web
+    networks: [public, api]
+    ports: ["127.0.0.1:8090:8080"]
+    mem_limit: 64m
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      start_interval: 1s
+
+  backend:
+    <<: *hardened
+    build: { context: backend, target: run }
+    image: securecloud-guardian/backend
+    networks: [api, database, login, nodes]
+    volumes: ["backend-secrets:/secrets:ro"]
+    mem_limit: 256m
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      auth: { condition: service_healthy }
+      node1: { condition: service_healthy }
+      node2: { condition: service_healthy }
+      node3: { condition: service_healthy }
+      node4: { condition: service_healthy }
+      node5: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/api/health/live", timeout=3)
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      start_interval: 1s
+
+  auth:
+    <<: *hardened
+    build: { context: auth-service, target: run }
+    image: securecloud-guardian/auth-service
+    networks: [login]
+    volumes: ["auth-secrets:/secrets:ro"]
+    mem_limit: 256m
+    depends_on:
+      init: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch("http://127.0.0.1:8000/health").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      start_interval: 1s
+
+  db:
+    image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    networks: [database]
+    environment:
+      POSTGRES_PASSWORD_FILE: /secrets/admin_password
+    volumes:
+      - db-data:/var/lib/postgresql
+      - db-secrets:/secrets:ro
+      - ./backend/db/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    depends_on:
+      init: { condition: service_completed_successfully }
+    healthcheck:
+      # The first-start setup listens only on a socket, so TCP means that it has finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+  node1:
+    <<: *node
+    volumes: ["node1-data:/data", "node1-secrets:/secrets:ro"]
+  node2:
+    <<: *node
+    volumes: ["node2-data:/data", "node2-secrets:/secrets:ro"]
+  node3:
+    <<: *node
+    volumes: ["node3-data:/data", "node3-secrets:/secrets:ro"]
+  node4:
+    <<: *node
+    volumes: ["node4-data:/data", "node4-secrets:/secrets:ro"]
+  node5:
+    <<: *node
+    volumes: ["node5-data:/data", "node5-secrets:/secrets:ro"]
+
+  # Creates all secrets on the first start, then exits. The only container that sees every volume.
+  init:
+    <<: *hardened
+    build: { context: auth-service, target: run }
+    image: securecloud-guardian/auth-service
+    command: ["node", "src/init.ts"]
+    user: root
+    cap_add: [CHOWN]
+    network_mode: none
+    volumes:
+      - db-secrets:/out/db
+      - migrate-secrets:/out/migrate
+      - backend-secrets:/out/backend
+      - auth-secrets:/out/auth
+      - node1-secrets:/out/node1
+      - node2-secrets:/out/node2
+      - node3-secrets:/out/node3
+      - node4-secrets:/out/node4
+      - node5-secrets:/out/node5
+
+  # Updates the tables as the owner role, then exits.
+  migrate:
+    <<: *hardened
+    build: { context: backend, target: run }
+    image: securecloud-guardian/backend
+    command: ["alembic", "upgrade", "head"]
+    networks: [database]
+    volumes: ["migrate-secrets:/secrets:ro"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Test containers. They start only from scripts/check.ps1.
+  backend-check:
+    <<: *hardened
+    build: { context: backend, target: check }
+    profiles: [check]
+    networks: [database]
+    volumes: ["backend-secrets:/secrets:ro"]
+
+  storage-node-check:
+    build: { context: storage-node, target: check }
+    profiles: [check]
+    network_mode: none
+
+  auth-check:
+    build: { context: auth-service, target: check }
+    profiles: [check]
+    network_mode: none
+
+  frontend-check:
+    build: { context: frontend, target: check }
+    profiles: [check]
+    network_mode: none
+
+  browser-check:
+    build: { context: tests/browser }
+    profiles: [check]
+    # Shares the web container's network, so the page is on localhost as in normal use.
+    network_mode: "service:web"
+    ipc: host
+
+networks:
+  public:
+  api: { internal: true }
+  database: { internal: true }
+  login: { internal: true }
+  nodes: { internal: true }
+
+volumes:
+  db-data:
+  node1-data:
+  node2-data:
+  node3-data:
+  node4-data:
+  node5-data:
+  db-secrets:
+  migrate-secrets:
+  backend-secrets:
+  auth-secrets:
+  node1-secrets:
+  node2-secrets:
+  node3-secrets:
+  node4-secrets:
+  node5-secrets:

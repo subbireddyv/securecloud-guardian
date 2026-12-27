@@ -1,0 +1,54 @@
+"""Checks what the backend's own database role may do, against the real database."""
+
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import Connection, create_engine, text
+from sqlalchemy.exc import ProgrammingError
+
+from app.config import Settings
+
+
+@pytest.fixture
+def connection() -> Iterator[Connection]:
+    engine = create_engine(Settings().database_url("guardian_app", "app_password"))
+    with engine.connect() as connection:
+        yield connection
+        # The log cannot be cleaned up by this role, so test entries are never committed.
+        connection.rollback()
+    engine.dispose()
+
+
+def test_uses_the_limited_role(connection: Connection) -> None:
+    row = connection.execute(
+        text(
+            "SELECT rolname, rolsuper, rolcreatedb, rolcreaterole FROM pg_roles "
+            "WHERE rolname = current_user"
+        )
+    ).one()
+    assert tuple(row) == ("guardian_app", False, False, False)
+
+
+def test_can_add_and_read_audit_entries(connection: Connection) -> None:
+    connection.execute(text("INSERT INTO audit_log (action) VALUES ('test.entry')"))
+    count = connection.scalar(text("SELECT count(*) FROM audit_log WHERE action = 'test.entry'"))
+    assert count == 1
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE audit_log SET action = 'changed'",
+        "DELETE FROM audit_log",
+        "TRUNCATE audit_log",
+        "DROP TABLE audit_log",
+        "ALTER TABLE audit_log ADD COLUMN extra text",
+        "INSERT INTO audit_log (action, occurred_at) VALUES ('test.entry', '2020-01-01')",
+        "CREATE TABLE extra (id int)",
+        "CREATE TEMP TABLE extra (id int)",
+        "SET ROLE guardian_owner",
+    ],
+)
+def test_other_changes_are_refused(connection: Connection, statement: str) -> None:
+    with pytest.raises(ProgrammingError, match="permission denied|must be owner"):
+        connection.execute(text(statement))

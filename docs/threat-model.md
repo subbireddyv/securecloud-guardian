@@ -1,0 +1,108 @@
+# Threat model
+
+This describes the finished design. The **Test** column says when each defence is
+tested. A defence marked with a later phase is not built yet.
+
+## What is protected
+
+- The content, names and types of files
+- Passwords, private keys, master keys and file keys
+- Who may download a file
+- Files when up to two storage nodes are lost or damaged
+- The audit log, against changes made through the app
+
+## Who might attack
+
+| Attacker | Can do |
+|---|---|
+| Outsider | Send any request to the website |
+| User | Use their own account in any way |
+| Removed receiver | Everything they saved while they had access |
+| Node thief | Read and change everything on one or more nodes |
+| Database thief | Read a copy of PostgreSQL, but no secrets volumes |
+| Curious operator | Read all server data, but does not change the code |
+| Hostile operator | Change server data, replies and website code |
+
+## Defences
+
+| Attack | Defence | Test |
+|---|---|---|
+| Read data stolen from nodes | Files are encrypted in the browser | Phase 5 |
+| Lose or damage up to two nodes | Any 3 of 5 pieces rebuild a chunk; each piece has a hash | Phases 2 and 5 |
+| Change, move or remove a chunk | Chunk number, total and file ID are part of each AES-GCM check | Phase 2 |
+| Reuse a nonce through a retry or rename | Retries send the same bytes; details cannot change | Phase 2 |
+| Guess passwords from a stolen database | OPAQUE's setup is not in the database | Phase 3 |
+| Reuse a captured login message | Login state works once and expires after 60 seconds | Phase 3 |
+| Find valid usernames through login | OPAQUE replies for unknown users too | Phase 3 |
+| Move a wrapped key to another file or user | File, sender and receiver IDs are in the HPKE info | Phase 2 |
+| Pretend that a file came from someone else | HPKE auth mode uses the sender's private key | Phase 2 |
+| Swap a receiver's public key | Fingerprints and an encrypted known-keys list | Phase 4 |
+| Download after access is removed | Access is checked on every request | Phase 5 |
+| Replay an upload | Upload IDs work once | Phase 5 |
+| Send too many requests | Rate limits on login, recovery and uploads | Phase 5 |
+| Use an admin account to read files | Admins never receive a wrapped file key | Phase 3 |
+| Run injected scripts | Strict Content-Security-Policy | Phase 1 |
+| Change or remove audit entries through the backend | Its database role can only add and read them | Phase 1 |
+| Read other secrets from a hacked node | One read-only secrets volume per service, separate networks | Phase 1 |
+
+## What the app does NOT protect against
+
+**A server that sends bad JavaScript.** The browser runs the code that the server
+sends. Whoever controls the server can send code that steals passwords, keys and
+files. This is the largest limit of the design. It includes an admin who also runs
+the server.
+
+**Weak passwords, if the whole server is stolen.** The database together with the
+OPAQUE setup lets an attacker guess passwords offline. Argon2id makes each guess
+slower but does not save a weak password.
+
+**A receiver who already had access.** They may have saved the file or its key.
+Removing them only stops new downloads. To shut them out of future copies, upload
+the file again with a new key.
+
+**A swapped public key that nobody checks.** On first use, the app cannot know if
+the server sent the right key. The defence works only if people compare
+fingerprints outside the app.
+
+**An old known-keys list.** The server cannot read or edit the list, but it can
+return an older version. Keys remembered since then would be missing, so a warning
+might not appear. Comparing fingerprints again is the defence.
+
+**Receivers working with the operator.** Every receiver holds the same file key. A
+receiver who also controls the server could replace the content for the others.
+
+**A stolen private key.** Whoever has a user's private key can read their files. In
+HPKE auth mode they can also make a share to that user look like it came from
+someone else.
+
+**Old recovery codes with old backups.** Recovery makes new shares of the same
+master key. An old code and an old copy of share 2 still rebuild it.
+
+**Loss of the computer or the database.** All five nodes run on one computer, so
+they show the method but do not survive losing it. PostgreSQL is a single copy.
+Losing it loses every wrapped key, and so every file.
+
+**Loss of both the password and the recovery code.** Nobody can restore the files.
+
+**Visible information.** The server sees user names, file sizes, times, and who
+shares with whom.
+
+**A changed audit log.** The database owner or administrator can still edit it.
+
+**The user's device.** Malware, a harmful browser extension or an unlocked screen
+can expose files and keys.
+
+**Large attacks on availability.** Rate limits stop simple floods only. They are
+kept in memory and reset when the backend restarts.
+
+**Future quantum computers.** The P-256 key wrapping is not safe against them. Data
+saved today could be opened later.
+
+**Use without HTTPS on other devices.** The app listens only on this computer. Any
+other setup needs HTTPS.
+
+## What Shamir sharing adds
+
+One server holds both share 2 and encrypted share 1, so this is not three separate
+key holders. Its value is that a user can recover without the server learning the
+master key.

@@ -20,9 +20,6 @@ function Invoke-Speed([string]$Step, [string]$Label) {
     Invoke-Step { Invoke-Compose run --rm -T --no-deps browser-check node speed.ts $Step $quoted }
 }
 
-# nginx lets only 6 chunks through at once. The website sends a refused one again after a pause.
-function Get-RefusedCount { @((Invoke-Compose logs --no-color web) -match "limiting connections").Count }
-
 # How busy the other programs are: those in Docker, and the whole computer.
 function Get-Load {
     $containers = @(docker stats --no-stream --format "{{.CPUPerc}}" | ForEach-Object { [double]$_.TrimEnd("%") })
@@ -42,12 +39,7 @@ try {
 
     Invoke-Speed "setup"
     foreach ($mib in 1, 10, 100, 512) { Invoke-Speed "sizes" $mib }
-    $refused = [ordered]@{}
-    foreach ($users in 1, 5, 10) {
-        $earlier = Get-RefusedCount
-        Invoke-Speed "users" $users
-        $refused["$users users"] = (Get-RefusedCount) - $earlier
-    }
+    foreach ($users in 1, 5, 10) { Invoke-Speed "users" $users }
 
     Invoke-Speed "keep"
     Invoke-Speed "kept" "100 MiB, all nodes up, before"
@@ -98,7 +90,6 @@ try {
 "note": "Everything ran on one computer, also the browsers and all five nodes. There is no real network between them. Times are in milliseconds.",
 "about": $($about | ConvertTo-Json),
 "measured": $($measured -join "`n"),
-"chunks_refused_by_nginx_and_sent_again": $($refused | ConvertTo-Json),
 "repair_of_node3_with_500_MiB_of_files": $(ConvertTo-Json @($repairs))
 }
 "@

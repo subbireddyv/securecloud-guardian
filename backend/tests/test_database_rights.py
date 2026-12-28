@@ -47,6 +47,16 @@ def test_can_add_and_read_audit_entries(connection: Connection) -> None:
         "CREATE TABLE extra (id int)",
         "CREATE TEMP TABLE extra (id int)",
         "SET ROLE guardian_owner",
+        "UPDATE users SET username = 'changed'",
+        "UPDATE users SET role = 'admin'",
+        "UPDATE users SET public_key = ''",
+        "UPDATE invites SET role = 'admin'",
+        "UPDATE sessions SET expires_at = now()",
+        "UPDATE files SET owner_id = NULL",
+        "UPDATE file_keys SET wrapped_key = ''",
+        "UPDATE chunks SET sha256 = ''",
+        "UPDATE pieces SET sha256 = ''",
+        "UPDATE uploads SET expires_at = now()",
     ],
 )
 def test_other_changes_are_refused(connection: Connection, statement: str) -> None:

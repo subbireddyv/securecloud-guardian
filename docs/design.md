@@ -1,7 +1,8 @@
 # Design
 
 Phase 1 contains the services, secrets, database roles, audit table and health
-checks. Everything else here is the design for later phases.
+checks. Phase 2 adds the encryption, splitting and key code, which nothing calls
+yet. Everything else here is the design for later phases.
 
 ## Services
 
@@ -104,8 +105,8 @@ new for each file, so a chunk number is never repeated with the same key.
 
 ### File details
 
-The details are JSON with the name, type, size and number of chunks. Spaces are
-added until the length is a multiple of 256 bytes, which hides the exact length
+The details are UTF-8 JSON with the fields `name`, `type`, `size` and `chunks`.
+Spaces are added until the length is a multiple of 256 bytes, which hides the exact length
 of the name.
 
 - Nonce: 12 zero bytes.
@@ -116,6 +117,20 @@ message, so its fixed nonce is used once. Renaming would encrypt a second messag
 with the same key and nonce, which breaks AES-GCM. A new name needs a new upload
 with a new file key.
 
+### File hash
+
+The file hash covers every encrypted byte of a file. WebCrypto cannot hash data in
+steps, so it is a hash of hashes:
+
+    SHA-256( "scg/v1/file-hash" || file ID || SHA-256(encrypted details)
+             || total chunks || SHA-256(chunk 0) || SHA-256(chunk 1) || ... )
+
+Each chunk hash covers the ciphertext and its tag. The total is a big-endian 32-bit
+integer. The hash is part of the HPKE info of every wrapped file key.
+
+This is needed because everyone who can open a file has the same file key. Without
+it, one receiver could encrypt other content that passes every AES-GCM check.
+
 ### Retries
 
 A retry sends the same encrypted bytes again. The browser never encrypts a chunk
@@ -124,9 +139,10 @@ new file ID and file key, because the file on disk may have changed.
 
 ### Pieces
 
-The backend applies Reed-Solomon to each encrypted chunk. It makes 5 pieces, any
-3 of which rebuild the chunk. It stores a SHA-256 hash of each piece in
-PostgreSQL and sends one piece to each node. The hashes are never stored on the
+The backend applies Reed-Solomon to each encrypted chunk, using `pyeclib` in
+`liberasurecode_rs_vand` mode. It makes 5 pieces, any 3 of which rebuild the chunk.
+It stores a SHA-256 hash of each piece in PostgreSQL and sends one piece to each
+node. The hash covers the whole piece, including the 80-byte `pyeclib` header. The hashes are never stored on the
 nodes.
 
 ## Other encrypted records
@@ -138,6 +154,9 @@ The encrypted private key, share 1 and known-keys list share one format:
 Every save uses a new random nonce. The additional data is the same label as the
 key's info, followed by the user ID. A record cannot be moved to another user or
 used as another type.
+
+Before encryption, the private key is in PKCS#8 form, the standard WebCrypto
+export.
 
 The known-keys list is JSON: user ID, public key, when it was first seen, and
 whether the user confirmed the fingerprint. The server can still return an older
@@ -183,19 +202,22 @@ so refreshing the page means logging in again.
 2. The browser makes the file key and encrypts the details and chunks.
 3. The backend splits each chunk and stores the pieces. At least 4 nodes must
    accept them. With 4, the file is marked as needing repair.
-4. The browser sends the file key wrapped for the owner and finishes the upload.
-   The upload ID is closed for good.
+4. The browser calculates the file hash from the bytes it encrypted, wraps the file
+   key for the owner with that hash, and finishes the upload. The upload ID is closed for good.
 
 A repeated chunk with the same content is accepted without storing it again. One
 with different content is refused.
 
 ## Download
 
-1. The backend checks access, then returns the wrapped key and encrypted details.
+1. The backend checks access, then returns the wrapped key, file hash and encrypted
+   details. The wrapped key opens only with the hash that the sender used.
 2. For each chunk it checks piece hashes, ignores bad pieces, and rebuilds the
    chunk from any 3 good ones.
-3. The browser decrypts every chunk. It offers the file only after all of them
-   pass and the size matches the details.
+3. The browser decrypts every chunk and calculates the file hash again from the
+   bytes it received. It never trusts the server's value alone.
+4. It offers the file only if every chunk passes, the size matches the details, and
+   its own hash equals the one that opened the wrapped key.
 
 ## Sharing
 
@@ -203,9 +225,14 @@ The file key is wrapped with HPKE (RFC 9180) in auth mode, using
 DHKEM(P-256, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM. Auth mode uses the
 sender's private key, so the receiver can check who wrapped the key.
 
-Info: `scg/v1/share` || file ID || sender ID || receiver ID
+Info: `scg/v1/share` || file ID || sender ID || receiver ID || file hash
 
-A wrapped key moved to another file or user does not open. The owner's own copy
+The wrapped key is 113 bytes: the HPKE `enc` value (65), then the ciphertext and
+tag (48).
+
+A wrapped key does not open for another file or user, or with another file hash.
+When sharing, the sender uses only the hash that opened their own wrapped key, not
+a new value from the server. The owner's own copy
 uses the same format, with the owner as sender and receiver.
 
 Before sharing, the browser compares the receiver's public key with the known-keys
@@ -229,7 +256,8 @@ Shamir cannot detect a wrong share. A wrong master key shows up when the private
 key fails to decrypt.
 
 The code is a version byte, the 33-byte share and the first 4 bytes of their
-SHA-256, written in Base32 groups. The last part catches typing mistakes.
+SHA-256. It is written in Base32 (RFC 4648) without padding, in groups of 4 split
+by `-`. Case and spaces are ignored. The last part catches typing mistakes.
 
 If both the password and the code are lost, the files are lost.
 
@@ -252,7 +280,7 @@ Only `audit_log` exists in Phase 1.
 | `invites` | Hash of the invite token, role, expiry, used time |
 | `sessions` | Hash of the session token, user, expiry |
 | `uploads` | File, owner, state, expiry |
-| `files` | Owner, encrypted details, number of chunks, state |
+| `files` | Owner, encrypted details, number of chunks, file hash, state |
 | `pieces` | File, chunk number, node, SHA-256 |
 | `file_keys` | File, sender, receiver, wrapped key |
 | `audit_log` | Time, actor, action, target, details |

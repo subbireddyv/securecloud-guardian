@@ -38,6 +38,18 @@ No ready library was found for encrypting a file in ordered chunks with WebCrypt
 The cipher is the browser's own AES-GCM, but the order, labels and nonces are
 defined by this project. This part needs the most testing.
 
+## File hash inside each wrapped key
+
+All receivers of a file have the same file key, so AES-GCM alone cannot stop one of
+them from replacing the content. Putting a hash of the encrypted file in the HPKE
+info ties the content to the sender. A signature would also work but needs a second
+key pair. The cost is that sharing can start only after the whole file is encrypted.
+
+## Base32 without a library
+
+The recovery code uses about 20 lines of our own Base32. It is text encoding, not
+cryptography, and it is tested with the official RFC 4648 vectors.
+
 ## File details cannot be edited
 
 A fixed nonce is safe because each details key encrypts one message. Allowing edits

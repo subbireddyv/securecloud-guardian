@@ -1,7 +1,8 @@
 # Threat model
 
 This describes the finished design. The **Test** column says when each defence is
-tested. A defence marked with a later phase is not built yet.
+tested. A defence marked with a later phase is not built yet. The Phase 2 code is
+tested on its own, but nothing calls it yet.
 
 ## What is protected
 
@@ -35,6 +36,7 @@ tested. A defence marked with a later phase is not built yet.
 | Reuse a captured login message | Login state works once and expires after 60 seconds | Phase 3 |
 | Find valid usernames through login | OPAQUE replies for unknown users too | Phase 3 |
 | Move a wrapped key to another file or user | File, sender and receiver IDs are in the HPKE info | Phase 2 |
+| Replace a file's content, as a receiver who knows the file key and controls the server | The file hash is in the HPKE info, and the browser recalculates it | Phase 2 |
 | Pretend that a file came from someone else | HPKE auth mode uses the sender's private key | Phase 2 |
 | Swap a receiver's public key | Fingerprints and an encrypted known-keys list | Phase 4 |
 | Download after access is removed | Access is checked on every request | Phase 5 |
@@ -68,12 +70,9 @@ fingerprints outside the app.
 return an older version. Keys remembered since then would be missing, so a warning
 might not appear. Comparing fingerprints again is the defence.
 
-**Receivers working with the operator.** Every receiver holds the same file key. A
-receiver who also controls the server could replace the content for the others.
-
 **A stolen private key.** Whoever has a user's private key can read their files. In
 HPKE auth mode they can also make a share to that user look like it came from
-someone else.
+someone else, with content they chose.
 
 **Old recovery codes with old backups.** Recovery makes new shares of the same
 master key. An old code and an old copy of share 2 still rebuild it.

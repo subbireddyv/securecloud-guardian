@@ -18,10 +18,10 @@ DAYS = HISTORY + TESTED_DAYS
 DAY = 86_400.0
 LOGIN, FAILED, UPLOAD, DOWNLOAD, SHARE, REMOVAL = range(len(ACTIONS))
 
-# Kept out of the training, the choice of the level and every look at the results before the
-# final test.
-KNOWN_ATTACKS = ("password guessing", "mass download", "mass sharing")
-HELD_BACK_ATTACKS = ("odd hours", "slow copying")
+# The last two were held back in the first test, and are known since then.
+KNOWN_ATTACKS = ("password guessing", "mass download", "mass sharing", "odd hours", "slow copying")
+# Used only in the final test. Not in the training, the choice of the levels or the variants.
+HELD_BACK_ATTACKS = ("mass deletion", "slow password guessing")
 
 
 @dataclass(frozen=True)
@@ -238,12 +238,22 @@ def _slow_copying(person: Person, rng: Generator, start: float) -> tuple[Activit
     return activity, (day + days) * DAY
 
 
+def _slow_password_guessing(person: Person, rng: Generator, start: float) -> tuple[Activity, float]:
+    """A few wrong passwords every day, spread over day and night."""
+    activity, days, each = Activity(), int(rng.integers(3, 11)), int(rng.integers(5, 21))
+    for _ in range(days * each):
+        activity.add(start + rng.uniform(0, days * DAY), FAILED)
+    return activity, start + days * DAY
+
+
 ATTACKS = {
     "password guessing": _password_guessing,
     "mass download": _mass(DOWNLOAD, 60),
     "mass sharing": _mass(SHARE, 30),
     "odd hours": _odd_hours,
     "slow copying": _slow_copying,
+    "mass deletion": _mass(REMOVAL, 40),
+    "slow password guessing": _slow_password_guessing,
 }
 assert tuple(ATTACKS) == KNOWN_ATTACKS + HELD_BACK_ATTACKS  # noqa: S101
 

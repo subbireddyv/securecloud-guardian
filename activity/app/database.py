@@ -1,12 +1,13 @@
 """The database as this service sees it: a view of the audit log, its warnings and its clock."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from uuid import UUID
 
 import numpy as np
 import psycopg
 
+from app.decide import FoundBy
 from app.features import ACTIONS, BIN_SECONDS, BYTE_COLUMN, COLUMNS, Matrix
 
 PASSWORD_FILE = Path("/secrets/activity_password")
@@ -90,24 +91,66 @@ def read_activity(connection: psycopg.Connection, user: UUID, first: int, end: i
     return matrix
 
 
-def last_warning(connection: psycopg.Connection, user: UUID) -> tuple[int, float] | None:
+@dataclass(frozen=True)
+class SavedWarning:
+    id: int
+    window: int
+    score: int
+    found_by: FoundBy
+    open: bool
+
+
+def last_warning(connection: psycopg.Connection, user: UUID) -> SavedWarning | None:
     row = connection.execute(
         """
-        SELECT floor(extract(epoch FROM window_end) / %s)::bigint - 1, score::float8
+        SELECT id, floor(extract(epoch FROM window_end) / %s)::bigint - 1, score, found_by,
+            state = 'open'
         FROM activity_warnings WHERE user_id = %s ORDER BY window_end DESC LIMIT 1
         """,
         [BIN_SECONDS, user],
     ).fetchone()
-    return (row[0], row[1]) if row else None
+    return SavedWarning(*row) if row else None
 
 
 def save_warning(
-    connection: psycopg.Connection, user: UUID, window: int, score: float, reason: str
-) -> None:
+    connection: psycopg.Connection,
+    user: UUID,
+    window: int,
+    score: int,
+    found_by: FoundBy,
+    reason: str,
+) -> SavedWarning:
+    row = connection.execute(
+        """
+        INSERT INTO activity_warnings (user_id, window_end, score, found_by, reason)
+        VALUES (%s, to_timestamp(%s), %s, %s, %s) RETURNING id
+        """,
+        [user, (window + 1) * BIN_SECONDS, score, found_by, reason],
+    ).fetchone()
+    assert row is not None  # noqa: S101
+    return SavedWarning(row[0], window, score, found_by, True)
+
+
+def raise_warning(
+    connection: psycopg.Connection,
+    warning: SavedWarning,
+    window: int,
+    score: int,
+    found_by: FoundBy,
+    reason: str,
+) -> SavedWarning:
+    """The same event became clearly worse, so its warning changes and there is no second one."""
     connection.execute(
         """
-        INSERT INTO activity_warnings (user_id, window_end, score, reason)
-        VALUES (%s, to_timestamp(%s), %s, %s)
+        UPDATE activity_warnings
+        SET window_end = to_timestamp(%s), score = %s, found_by = %s, reason = %s
+        WHERE id = %s
         """,
-        [user, (window + 1) * BIN_SECONDS, int(score), reason],
+        [(window + 1) * BIN_SECONDS, score, found_by, reason, warning.id],
     )
+    return SavedWarning(warning.id, window, score, found_by, True)
+
+
+def mark_both(connection: psycopg.Connection, warning: SavedWarning) -> SavedWarning:
+    connection.execute("UPDATE activity_warnings SET found_by = 'both' WHERE id = %s", [warning.id])
+    return replace(warning, found_by="both")

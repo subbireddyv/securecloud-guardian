@@ -6,6 +6,7 @@ import psycopg
 
 from app.check import check_new_activity
 from app.database import connect
+from app.decide import LEVELS
 from app.healthcheck import ALIVE_FILE
 from app.model import WrongModelError, load_model
 
@@ -21,7 +22,7 @@ def main() -> int:
     except (OSError, WrongModelError) as error:
         logger.error("The model was not loaded: %s", error)
         return 1
-    logger.info("Model loaded, warning level %d", model.level)
+    logger.info("Model loaded, warnings start at score %d", LEVELS.model)
     while True:
         try:
             with connect() as connection:

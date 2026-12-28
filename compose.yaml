@@ -199,7 +199,7 @@ services:
     build: { context: activity, target: check }
     profiles: [check]
     networks: [activity]
-    volumes: ["activity-secrets:/secrets:ro"]
+    volumes: ["activity-secrets:/secrets:ro", "./results:/results:ro"]
 
   storage-node-check:
     build: { context: storage-node, target: check }

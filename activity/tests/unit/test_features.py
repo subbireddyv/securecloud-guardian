@@ -78,3 +78,29 @@ def test_a_user_with_an_empty_past_can_be_measured() -> None:
     measured = measure(np.zeros((10, 8)), 9, 0)
     assert not measured.enough
     assert np.isfinite(measured.features).all()
+
+
+def copies(per_day: int, days: int) -> np.ndarray:
+    """The usual 3 downloads a day, and more on the last days."""
+    matrix = user_with_a_past()
+    add(matrix, NOW, "download", 3)
+    for day in range(days):
+        add(matrix, NOW - day * BINS_PER_DAY, "download", per_day)
+    return matrix
+
+
+def test_slow_copying_stands_out_over_seven_days() -> None:
+    usual, slow = measure(copies(0, 0), NOW, 0), measure(copies(12, 7), NOW, 0)
+    assert (usual.week, usual.week_usual, usual.week_high) == (21, 21, 21)
+    assert feature("download in 7 days", usual.features) == 0
+    assert (slow.week, slow.week_usual, slow.week_high) == (105, 21, 21)
+    assert feature("download in 7 days", slow.features) == np.log(125 / 41)
+
+
+def test_the_last_seven_days_need_two_weeks_before_them() -> None:
+    for first_day, known in ((7, True), (9, False)):
+        matrix = copies(12, 7)
+        matrix[: first_day * BINS_PER_DAY] = 0
+        measured = measure(matrix, NOW, 0)
+        assert (measured.week_high is not None) == known
+        assert (feature("download in 7 days", measured.features) > 0) == known

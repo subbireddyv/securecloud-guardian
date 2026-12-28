@@ -1,0 +1,388 @@
+{
+  "note": "Simulated activity. Not the final test. The held back attacks are not in here.",
+  "seeds": {
+    "training": 11,
+    "level": 12,
+    "check": 13
+  },
+  "users": {
+    "training": 1000,
+    "level": 4000,
+    "check": 1000
+  },
+  "most_false_warnings_per_100_users_per_day": 1.0,
+  "variants": [
+    {
+      "week_in_model": true,
+      "share_of_the_rules": 0.25,
+      "levels": {
+        "rule": 2.55,
+        "model": 38,
+        "model_can_warn": true,
+        "week_rule": false
+      },
+      "false_rate_when_choosing": 0.932,
+      "found_beyond_chance": 114,
+      "check": {
+        "counts": {
+          "user_days": 13588,
+          "true_warnings": 168,
+          "false_warnings": 134
+        },
+        "attacks": {
+          "password guessing": {
+            "attacks": 50,
+            "found": 49,
+            "by_chance": 1
+          },
+          "mass download": {
+            "attacks": 50,
+            "found": 34,
+            "by_chance": 1
+          },
+          "mass sharing": {
+            "attacks": 50,
+            "found": 29,
+            "by_chance": 0
+          },
+          "odd hours": {
+            "attacks": 50,
+            "found": 2,
+            "by_chance": 1
+          },
+          "slow copying": {
+            "attacks": 50,
+            "found": 7,
+            "by_chance": 4
+          }
+        }
+      }
+    },
+    {
+      "week_in_model": true,
+      "share_of_the_rules": 0.5,
+      "levels": {
+        "rule": 2.15,
+        "model": 40,
+        "model_can_warn": true,
+        "week_rule": false
+      },
+      "false_rate_when_choosing": 0.998,
+      "found_beyond_chance": 115,
+      "check": {
+        "counts": {
+          "user_days": 13588,
+          "true_warnings": 169,
+          "false_warnings": 148
+        },
+        "attacks": {
+          "password guessing": {
+            "attacks": 50,
+            "found": 50,
+            "by_chance": 1
+          },
+          "mass download": {
+            "attacks": 50,
+            "found": 33,
+            "by_chance": 1
+          },
+          "mass sharing": {
+            "attacks": 50,
+            "found": 31,
+            "by_chance": 0
+          },
+          "odd hours": {
+            "attacks": 50,
+            "found": 1,
+            "by_chance": 1
+          },
+          "slow copying": {
+            "attacks": 50,
+            "found": 7,
+            "by_chance": 4
+          }
+        }
+      }
+    },
+    {
+      "week_in_model": true,
+      "share_of_the_rules": 0.75,
+      "levels": {
+        "rule": 1.95,
+        "model": 45,
+        "model_can_warn": true,
+        "week_rule": false
+      },
+      "false_rate_when_choosing": 1.0,
+      "found_beyond_chance": 111,
+      "check": {
+        "counts": {
+          "user_days": 13588,
+          "true_warnings": 162,
+          "false_warnings": 156
+        },
+        "attacks": {
+          "password guessing": {
+            "attacks": 50,
+            "found": 50,
+            "by_chance": 1
+          },
+          "mass download": {
+            "attacks": 50,
+            "found": 32,
+            "by_chance": 1
+          },
+          "mass sharing": {
+            "attacks": 50,
+            "found": 29,
+            "by_chance": 0
+          },
+          "odd hours": {
+            "attacks": 50,
+            "found": 2,
+            "by_chance": 1
+          },
+          "slow copying": {
+            "attacks": 50,
+            "found": 7,
+            "by_chance": 6
+          }
+        }
+      }
+    },
+    {
+      "week_in_model": false,
+      "share_of_the_rules": 0.25,
+      "levels": {
+        "rule": 2.7,
+        "model": 39,
+        "model_can_warn": true,
+        "week_rule": true
+      },
+      "false_rate_when_choosing": 0.97,
+      "found_beyond_chance": 113,
+      "check": {
+        "counts": {
+          "user_days": 13588,
+          "true_warnings": 164,
+          "false_warnings": 180
+        },
+        "attacks": {
+          "password guessing": {
+            "attacks": 50,
+            "found": 49,
+            "by_chance": 0
+          },
+          "mass download": {
+            "attacks": 50,
+            "found": 31,
+            "by_chance": 1
+          },
+          "mass sharing": {
+            "attacks": 50,
+            "found": 29,
+            "by_chance": 0
+          },
+          "odd hours": {
+            "attacks": 50,
+            "found": 2,
+            "by_chance": 1
+          },
+          "slow copying": {
+            "attacks": 50,
+            "found": 8,
+            "by_chance": 4
+          }
+        }
+      }
+    },
+    {
+      "week_in_model": false,
+      "share_of_the_rules": 0.5,
+      "levels": {
+        "rule": 2.35,
+        "model": 42,
+        "model_can_warn": true,
+        "week_rule": true
+      },
+      "false_rate_when_choosing": 0.974,
+      "found_beyond_chance": 115,
+      "check": {
+        "counts": {
+          "user_days": 13588,
+          "true_warnings": 163,
+          "false_warnings": 200
+        },
+        "attacks": {
+          "password guessing": {
+            "attacks": 50,
+            "found": 50,
+            "by_chance": 1
+          },
+          "mass download": {
+            "attacks": 50,
+            "found": 32,
+            "by_chance": 1
+          },
+          "mass sharing": {
+            "attacks": 50,
+            "found": 26,
+            "by_chance": 0
+          },
+          "odd hours": {
+            "attacks": 50,
+            "found": 1,
+            "by_chance": 1
+          },
+          "slow copying": {
+            "attacks": 50,
+            "found": 12,
+            "by_chance": 3
+          }
+        }
+      }
+    },
+    {
+      "week_in_model": false,
+      "share_of_the_rules": 0.75,
+      "levels": {
+        "rule": 2.1,
+        "model": 48,
+        "model_can_warn": true,
+        "week_rule": true
+      },
+      "false_rate_when_choosing": 0.998,
+      "found_beyond_chance": 117,
+      "check": {
+        "counts": {
+          "user_days": 13588,
+          "true_warnings": 178,
+          "false_warnings": 198
+        },
+        "attacks": {
+          "password guessing": {
+            "attacks": 50,
+            "found": 50,
+            "by_chance": 1
+          },
+          "mass download": {
+            "attacks": 50,
+            "found": 32,
+            "by_chance": 1
+          },
+          "mass sharing": {
+            "attacks": 50,
+            "found": 26,
+            "by_chance": 0
+          },
+          "odd hours": {
+            "attacks": 50,
+            "found": 1,
+            "by_chance": 1
+          },
+          "slow copying": {
+            "attacks": 50,
+            "found": 15,
+            "by_chance": 4
+          }
+        }
+      }
+    }
+  ],
+  "chosen": {
+    "week_in_model": false,
+    "share_of_the_rules": 0.75,
+    "levels": {
+      "rule": 2.1,
+      "model": 48,
+      "model_can_warn": true,
+      "week_rule": true
+    },
+    "model_sha256": "195959311b79aae2190fec7fc778d0b1b3caf7dd803ecb940407fecf1323a0e0",
+    "false_rate_when_choosing": 0.998,
+    "found_beyond_chance": 117
+  },
+  "alone": {
+    "Rules alone": {
+      "level": 1.85,
+      "false_rate_when_choosing": 0.879,
+      "check": {
+        "counts": {
+          "user_days": 13588,
+          "true_warnings": 176,
+          "false_warnings": 139
+        },
+        "attacks": {
+          "password guessing": {
+            "attacks": 50,
+            "found": 50,
+            "by_chance": 1
+          },
+          "mass download": {
+            "attacks": 50,
+            "found": 28,
+            "by_chance": 0
+          },
+          "mass sharing": {
+            "attacks": 50,
+            "found": 34,
+            "by_chance": 0
+          },
+          "odd hours": {
+            "attacks": 50,
+            "found": 1,
+            "by_chance": 0
+          },
+          "slow copying": {
+            "attacks": 50,
+            "found": 5,
+            "by_chance": 4
+          }
+        }
+      }
+    },
+    "Old model alone": {
+      "level": 37.0,
+      "false_rate_when_choosing": 0.979,
+      "check": {
+        "counts": {
+          "user_days": 13588,
+          "true_warnings": 120,
+          "false_warnings": 103
+        },
+        "attacks": {
+          "password guessing": {
+            "attacks": 50,
+            "found": 40,
+            "by_chance": 0
+          },
+          "mass download": {
+            "attacks": 50,
+            "found": 26,
+            "by_chance": 1
+          },
+          "mass sharing": {
+            "attacks": 50,
+            "found": 29,
+            "by_chance": 0
+          },
+          "odd hours": {
+            "attacks": 50,
+            "found": 3,
+            "by_chance": 3
+          },
+          "slow copying": {
+            "attacks": 50,
+            "found": 5,
+            "by_chance": 3
+          }
+        }
+      }
+    }
+  },
+  "detectors": [
+    "Rules alone",
+    "Old model alone",
+    "Rules and model together"
+  ]
+}

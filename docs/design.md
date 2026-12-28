@@ -1,8 +1,9 @@
 # Design
 
 Phases 1 to 3 are built: the services, the encryption and key code, the API, the
-storage nodes and a TypeScript client. There are no web pages for them yet. The
-known-keys list is still a design.
+storage nodes and a TypeScript client. The home, login and "My files" pages are built
+too. Sign-up, recovery, sharing and admin pages are not, and the known-keys list is
+still a design.
 
 ## Services
 
@@ -258,6 +259,9 @@ changes something, and refuses a missing or different one.
 5. The backend calculates the file hash again from the chunks that it received. It
    refuses a wrong one. Otherwise it closes the upload ID for good.
 
+The reply to each chunk names the nodes that stored their piece. The upload picture in
+the browser is drawn from these replies.
+
 A repeated chunk with the same content is accepted without storing it again. One
 with different content is refused.
 
@@ -390,6 +394,22 @@ A file that belongs to somebody else gives the same 404 as one that does not exi
 | Read the audit log | yes | no | no |
 | Upload and share files | no | yes | no |
 | Download files shared with them | no | yes | yes |
+
+## Website
+
+- Keys and file names are only in the memory of the page. Moving between pages does not
+  load a new page, so an upload goes on. A reload needs a new login.
+- The password steps run in a worker, because Argon2id would freeze the page.
+- `localStorage` holds only the choice of light or dark mode.
+- The file list names the nodes without their piece of a file. For every part of the file
+  the browser counts the nodes that are up and have a piece. With 3 or more for every part,
+  it says that the file can be opened. This uses what the server has recorded. A piece that
+  was damaged on a node later is found only by a download or a repair.
+- File names are chosen by other people. Characters that are invisible or change the
+  direction of text are shown as their code, such as `U+202E`, and saved as `_`. The real
+  file type is shown separately. The zero-width joiners stay, because emoji and some
+  languages need them and they cannot move text.
+- Fonts are part of the project. The policy allows `font-src 'self'`.
 
 ## Tables
 

@@ -94,3 +94,9 @@ that Linux gets the memory of large buffers back at once.
 ## Port 8090
 
 Port 8080 is often used by other local projects.
+
+## Fonts
+
+Bricolage Grotesque for headings and Atkinson Hyperlegible Next for text. The second one
+is made to keep similar characters apart, which helps with file names and codes. Both
+have the SIL Open Font License, and their licences are next to the files.

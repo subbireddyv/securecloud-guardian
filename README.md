@@ -8,10 +8,9 @@ Related paper (2024): https://doi.org/10.32628/IJSRSET24116162
 
 ## Status
 
-The project is being built in phases. The server side works: accounts, uploads,
-downloads, sharing, recovery and repair, with the encryption code that runs in the
-browser. **There are no web pages for them yet**, only a status page. The documents
-below describe the full design.
+The project is being built in phases. You can log in, upload, download and delete files
+in the browser. Sign-up, recovery, sharing and the admin tasks work in the API, but
+**they have no web pages yet**. The documents below describe the full design.
 
 ## Run it
 

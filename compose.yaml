@@ -175,6 +175,12 @@ services:
     profiles: [check]
     network_mode: none
 
+  crypto-browser-check:
+    build: { context: frontend, target: browser-check }
+    profiles: [check]
+    network_mode: none
+    ipc: host
+
   browser-check:
     build: { context: tests/browser }
     profiles: [check]

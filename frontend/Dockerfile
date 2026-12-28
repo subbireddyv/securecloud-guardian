@@ -5,6 +5,15 @@ RUN npm ci --ignore-scripts
 COPY . .
 CMD ["npm", "run", "check"]
 
+# The same crypto tests in real Chromium. The image must match the playwright version.
+FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199 AS browser-check
+WORKDIR /srv
+COPY --from=check --chown=pwuser /srv ./
+# Vitest writes a temporary file next to its config.
+RUN chown pwuser /srv
+USER pwuser
+CMD ["npm", "run", "check:browser"]
+
 FROM check AS build
 RUN npm run build
 

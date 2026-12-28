@@ -8,9 +8,10 @@ Related paper (2024): https://doi.org/10.32628/IJSRSET24116162
 
 ## Status
 
-The project is being built in phases. Only the first phase is done: the services
-start, report their health and are tested. **Accounts, encryption, uploads and
-sharing do not work yet.** The documents below describe the full design.
+The project is being built in phases. The services start and report their health.
+The code for encryption, key sharing, recovery and splitting files is written and
+tested, but the app does not use it yet. **Accounts, uploads and sharing do not work
+yet.** The documents below describe the full design.
 
 ## Run it
 

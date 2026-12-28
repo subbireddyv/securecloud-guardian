@@ -10,7 +10,7 @@ function Invoke-Check([string]$Name, [scriptblock]$Command) {
     if ($LASTEXITCODE -ne 0) { $script:failed += $Name }
 }
 
-$services = "backend-check", "storage-node-check", "auth-check", "frontend-check", "browser-check"
+$services = "backend-check", "storage-node-check", "auth-check", "frontend-check", "crypto-browser-check", "browser-check"
 docker compose --progress quiet --profile check build @services
 if ($LASTEXITCODE -ne 0) { throw "The test images did not build." }
 

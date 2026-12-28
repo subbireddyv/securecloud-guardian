@@ -7,6 +7,9 @@ numbers show how this program behaves on this computer, and nothing more.
 Each result is the median, with the lowest and highest in brackets. They were measured on
 2026-12-28, with nothing else heavy running.
 
+**The upload times are too high**, because the test tool slowed uploads down. See
+[why](#why-uploads-look-7-times-slower-than-downloads).
+
 ## Different file sizes
 
 One user. Upload means: lock the file in the browser, split it on the server, and store the pieces on all
@@ -66,6 +69,47 @@ All pieces on node3 were deleted while the app held 500 MiB of files (5 files of
 
 The time includes the start of the command. Afterwards, the file could be read with node1 and
 node2 stopped, which needs the new pieces.
+
+## Why uploads look 7 times slower than downloads
+
+**Most of it was the test tool, not the app.** The browsers in these measurements were controlled by
+Playwright, which also intercepted requests to load the test code. Both slow down sending data a lot,
+probably because the data of each upload is copied to the tool. Receiving data is hardly slower. A normal
+browser has no such tool.
+
+So **the upload times in the tables above are much too high**. They stay as they were measured, until
+the measurement is repeated without this mistake. The same 100 MiB transfer in the same copy of the app:
+
+| Browser | Lock and upload | Download and unlock |
+|---|---|---|
+| Test tool, requests intercepted, as in the tables above | 14.88 s | 1.94 s |
+| Test tool, not intercepted, on the real page | 6.21 s | not measured |
+| **Without a test tool** | **2.12 s** | **1.54 s** |
+
+These are medians of 4, 4 and 5 runs. Sending one part of 4 MiB to an empty server shows the same: about
+457 ms with interception, 204 ms with the test tool alone, and 15 ms without it.
+
+Without the tool, an upload still takes about 1.4 times as long as a download. For each part of 4 MiB, the server
+needs 55 ms for an upload and 40 ms for a download:
+
+| Step on the server, for each part | Upload | Download |
+|---|---|---|
+| Receive the encrypted part | 6.5 ms | |
+| Split it, with a hash for each piece | 14.5 ms | |
+| Store all five pieces | 19.7 ms | |
+| Collect three pieces, check and rebuild | | 34.2 ms |
+| Database | 6.4 ms | 1.1 ms |
+
+A node needs 10.0 ms to save a piece, and 7.5 ms of that is waiting until the disk has really written it.
+Without this wait, a 100 MiB upload took 1.98 s instead of 2.12 s. The wait is not removed, because it
+protects saved files if the power fails. The parts are sent one after the other. Sending two at once could
+be faster, but this was not tried.
+
+Such copies would also need memory. That could have helped to cause the 3 failures with 10 users, but it is
+not proven.
+
+All single times are in [upload-cause.json](../results/upload-cause.json). They were measured in a separate copy
+of the app, with extra timing code that is not part of this project.
 
 ## How it was measured
 

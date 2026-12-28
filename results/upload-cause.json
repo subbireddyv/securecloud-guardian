@@ -1,0 +1,202 @@
+{
+  "about": "Where the time of an upload goes. Measured in a separate copy of the app with timing code that is not part of the project. The app itself was not changed. Same laptop as performance.json. All times are in milliseconds.",
+  "date": "2026-12-28",
+  "commit": "66962df",
+  "100 MiB in the browser of the test tool, requests intercepted as in performance.json": {
+    "upload": [
+      15031,
+      14821,
+      14939,
+      14593
+    ],
+    "download": [
+      1784,
+      2414,
+      1932,
+      1951
+    ],
+    "encryption during upload": [
+      300,
+      311,
+      288,
+      299
+    ]
+  },
+  "the same, nodes do not wait for the disk": {
+    "upload": [
+      15077,
+      14221,
+      14032,
+      14501
+    ],
+    "download": [
+      1754,
+      2388,
+      1840,
+      1929
+    ],
+    "encryption during upload": [
+      279,
+      277,
+      295,
+      309
+    ]
+  },
+  "the same, nodes wait again": {
+    "upload": [
+      14710,
+      16129,
+      14030,
+      14639
+    ],
+    "download": [
+      1969,
+      2818,
+      1826,
+      1948
+    ],
+    "encryption during upload": [
+      288,
+      323,
+      269,
+      293
+    ]
+  },
+  "100 MiB upload on the real page, test tool without interception": [
+    6229,
+    6099,
+    6196,
+    6256
+  ],
+  "whole transfers in a browser without a test tool": {
+    "1 MiB": {
+      "upload": [
+        72,
+        59,
+        67,
+        63,
+        56,
+        55,
+        59,
+        71,
+        59,
+        61
+      ],
+      "download": [
+        40,
+        26,
+        33,
+        24,
+        25,
+        25,
+        25,
+        27,
+        26,
+        32
+      ]
+    },
+    "10 MiB": {
+      "upload": [
+        247,
+        234,
+        231,
+        242,
+        245,
+        248,
+        244,
+        229,
+        254,
+        228
+      ],
+      "download": [
+        159,
+        157,
+        157,
+        150,
+        172,
+        158,
+        162,
+        157,
+        160,
+        158
+      ]
+    },
+    "100 MiB": {
+      "upload": [
+        2083,
+        2148,
+        2045,
+        2125,
+        2124
+      ],
+      "download": [
+        1537,
+        1492,
+        1599,
+        1561,
+        1499
+      ]
+    },
+    "100 MiB, nodes do not wait for the disk": {
+      "upload": [
+        1982,
+        2939,
+        1996,
+        1882,
+        1888
+      ],
+      "download": [
+        1559,
+        1792,
+        1604,
+        1643,
+        1597
+      ]
+    }
+  },
+  "sending one part of 4 MiB, median of 21": {
+    "test tool, requests intercepted": [
+      469.8,
+      473.7
+    ],
+    "test tool, not intercepted": [
+      200.7,
+      192.7
+    ],
+    "test tool, requests intercepted, to an empty server": [
+      460.5,
+      453.5
+    ],
+    "test tool, not intercepted, to an empty server": [
+      207.7,
+      201.0
+    ],
+    "browser without a test tool, to an empty server": [
+      14.6
+    ],
+    "program without a browser": [
+      12.5
+    ]
+  },
+  "on the server for each part, median, browser without a test tool": {
+    "upload": {
+      "parts": 125,
+      "whole request": 55.0,
+      "receive the part": 6.5,
+      "split into pieces": 14.5,
+      "database": 6.4,
+      "store on all five nodes": 19.7
+    },
+    "download": {
+      "parts": 125,
+      "whole request": 39.7,
+      "rebuild from pieces": 10.2,
+      "database": 1.1,
+      "collect, check and rebuild": 34.2
+    }
+  },
+  "on one node for each piece, median": {
+    "save": 10.0,
+    "of which waiting for the disk": 7.5
+  }
+}

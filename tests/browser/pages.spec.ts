@@ -7,8 +7,10 @@ import { readState } from "./helpers";
 
 const FIRST = "quarterly-salaries-zebra.txt";
 
-const card = (page: Page, name: string) =>
-  page.locator(".card").filter({ has: page.getByRole("heading", { name, exact: true }) });
+const row = (page: Page, name: string) =>
+  page.getByRole("row").filter({ has: page.locator(".file-name").getByText(name, { exact: true }) });
+
+const useLightMode = (page: Page) => page.addInitScript(() => localStorage.setItem("theme", "light"));
 
 async function logIn(page: Page): Promise<void> {
   await page.goto("/files");
@@ -16,7 +18,7 @@ async function logIn(page: Page): Promise<void> {
   await page.getByLabel("Password", { exact: true }).fill(readState()["password"] ?? "");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: FIRST })).toBeVisible();
+  await expect(row(page, FIRST)).toBeVisible();
 }
 
 const choose = (page: Page, name: string, content = `content of ${name}`) =>
@@ -41,9 +43,9 @@ const drop = (page: Page, name: string, size: number) =>
   );
 
 async function deleteFile(page: Page, name: string): Promise<void> {
-  await card(page, name).getByRole("button", { name: "Delete" }).click();
+  await row(page, name).getByRole("button", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-  await expect(card(page, name)).toHaveCount(0);
+  await expect(row(page, name)).toHaveCount(0);
 }
 
 async function checkAccessibility(page: Page, what: string): Promise<void> {
@@ -55,11 +57,11 @@ async function checkAccessibility(page: Page, what: string): Promise<void> {
 test("the home page shows the real state of the nodes", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("All 5 nodes are up.")).toBeVisible();
-  await expect(page.locator(".node.is-up")).toHaveCount(5);
+  await expect(page.locator(".hero-node.is-up")).toHaveCount(5);
   await page.route("**/api/health/ready", (route) => route.abort());
   await page.reload();
   await expect(page.getByText("so the state of the nodes is unknown")).toBeVisible();
-  await expect(page.locator(".node.is-up")).toHaveCount(0);
+  await expect(page.locator(".hero-node.is-up")).toHaveCount(0);
 });
 
 test("everything works with the keyboard alone", async ({ page }) => {
@@ -72,7 +74,12 @@ test("everything works with the keyboard alone", async ({ page }) => {
   await keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to the content" })).toBeFocused();
   await expect(page.getByRole("link", { name: "Skip to the content" })).toBeInViewport();
+  for (const name of ["SecureCloud Guardian", "Features", "How it works", "Limits"]) {
+    await keyboard.press("Tab");
+    await expect(page.getByRole("link", { name, exact: true })).toBeFocused();
+  }
   await keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Use light mode" })).toBeFocused();
   await keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Log in" })).toBeFocused();
   await keyboard.press("Enter");
@@ -90,21 +97,23 @@ test("everything works with the keyboard alone", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "My files" })).toBeFocused();
 
   await keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Choose files" })).toBeFocused();
+  await expect(page.getByRole("searchbox", { name: "Search files" })).toBeFocused();
+  await keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Upload" })).toBeFocused();
   await keyboard.press("Enter");
-  await expect(card(page, "keys.txt")).toBeVisible();
+  await expect(row(page, "keys.txt")).toBeVisible();
 
-  await card(page, "keys.txt").getByRole("button", { name: "Delete" }).focus();
+  await row(page, "keys.txt").getByRole("button", { name: "Delete" }).focus();
   await keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Delete this file?" });
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(card(page, "keys.txt").getByRole("button", { name: "Delete" })).toBeFocused();
+  await expect(row(page, "keys.txt").getByRole("button", { name: "Delete" })).toBeFocused();
   await keyboard.press("Enter");
   await keyboard.press("Tab");
   await keyboard.press("Enter");
-  await expect(card(page, "keys.txt")).toHaveCount(0);
+  await expect(row(page, "keys.txt")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Stored files" })).toBeFocused();
 });
 
@@ -125,7 +134,7 @@ test("login does not freeze the page and leaves nothing behind", async ({ page }
   await page.getByLabel("Password", { exact: true }).fill(readState()["password"] ?? "");
   await page.getByRole("button", { name: "Log in" }).click();
   expect((await worker).url()).toContain("passwordWorker");
-  await expect(page.getByRole("heading", { name: FIRST })).toBeVisible();
+  await expect(row(page, FIRST)).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { longest: number }).longest)).toBeLessThan(200);
 
   const left = await page.evaluate(async () => ({
@@ -154,25 +163,31 @@ test("a dropped file is locked, split and stored with real counts", async ({ pag
   });
   await drop(page, "dropped.bin", 9 * 1024 * 1024);
   const panel = page.getByRole("region", { name: "Uploads" });
-  await expect(panel).toContainText("2 of 3 parts, in this browser");
-  await expect(panel).toContainText("1 of 3 parts, 5 pieces each");
-  await expect(panel).toContainText("5 of 15 pieces confirmed by the nodes");
-  await expect(card(page, "dropped.bin")).toHaveCount(0);
+  await expect(panel).toContainText("Locked in this browser2 of 3 parts");
+  await expect(panel).toContainText("Split and stored1 of 3 parts");
+  await expect(panel).toContainText("Confirmed by the nodes5 of 15 pieces");
+  // The second chunk is on its way, so a beam goes to each node and none to the lock.
+  await expect(panel.locator(".beam")).toHaveCount(5);
+  await expect(panel.locator(".beam-line").first()).toHaveClass(/is-still/);
+  const bars = panel.locator(".upload-picture progress");
+  expect(await bars.evaluateAll((all) => all.map((bar) => (bar as HTMLProgressElement).value))).toEqual([1, 1, 1, 1, 1]);
+  await expect(row(page, "dropped.bin")).toHaveCount(0);
 
   // The upload goes on while the visitor looks at another page.
   await page.getByRole("link", { name: "SecureCloud Guardian" }).click();
   release();
   await page.getByRole("link", { name: "My files", exact: true }).click();
-  await expect(panel).toContainText("15 of 15 pieces confirmed by the nodes");
-  await expect(card(page, "dropped.bin")).toContainText("Safe. 5 of 5 pieces can be reached.");
+  await expect(panel).toContainText("Confirmed by the nodes15 of 15 pieces");
+  await expect(row(page, "dropped.bin")).toContainText("5 of 5Safe");
+  await expect(panel.locator(".beam")).toHaveCount(0);
   await deleteFile(page, "dropped.bin");
 });
 
 test("a download gives the same file under a safe name", async ({ page }) => {
   await logIn(page);
   await choose(page, "bill\u202Efdp.exe", "original content");
-  const bill = page.locator(".card").filter({ hasText: "fdp.exe" });
-  await expect(bill.getByRole("heading")).toHaveText("billU+202Efdp.exe");
+  const bill = page.getByRole("row").filter({ hasText: "fdp.exe" });
+  await expect(bill.locator(".file-name")).toHaveText("billU+202Efdp.exe");
   await expect(bill.locator(".type")).toHaveText("EXE");
   expect(await page.locator("body").textContent()).not.toContain("\u202E");
   const waiting = page.waitForEvent("download");
@@ -193,8 +208,8 @@ test("a damaged file is refused with a clear message", async ({ page }) => {
     body[5] = (body[5] ?? 0) ^ 1;
     await route.fulfill({ response, body });
   });
-  await card(page, FIRST).getByRole("button", { name: "Download" }).click();
-  await expect(card(page, FIRST).getByRole("alert")).toContainText("damaged or was changed");
+  await row(page, FIRST).getByRole("button", { name: "Download" }).click();
+  await expect(row(page, FIRST).getByRole("alert")).toContainText("damaged or was changed");
   expect(downloads).toBe(0);
 });
 
@@ -212,7 +227,7 @@ test("upload problems have clear messages", async ({ page }) => {
     await page.unroute("**/api/uploads");
   }
   await page.getByRole("button", { name: "Clear this list" }).click();
-  await expect(panel).toHaveCount(0);
+  await expect(panel).toContainText("No upload is running");
 });
 
 test("a large file needs a confirmation, and one over the limit is refused", async ({ page }) => {
@@ -221,7 +236,7 @@ test("a large file needs a confirmation, and one over the limit is refused", asy
   const dialog = page.getByRole("dialog", { name: "This is a large file" });
   await expect(dialog).toContainText("may need about 2 GB");
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("region", { name: "Uploads" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Uploads" })).toContainText("No upload is running");
 
   await page.evaluate(() => {
     Object.defineProperty(File.prototype, "size", { value: 512 * 1024 * 1024 + 1 });
@@ -239,58 +254,116 @@ test("an ended session leads back to the login with a reason", async ({ page }) 
   await expect(page.getByRole("alert")).toContainText("Your login has ended.");
 });
 
-test("the pages fit a small phone", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
-  const overflow = () =>
-    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  await page.goto("/");
-  expect(await overflow()).toBe(0);
-  await page.goto("/files");
-  expect(await overflow()).toBe(0);
+test("the search stays in the browser", async ({ page }) => {
   await logIn(page);
-  expect(await overflow()).toBe(0);
-  await choose(page, `${"long-name-".repeat(20)}.txt`);
-  await expect(page.locator(".card")).toHaveCount(2);
-  expect(await overflow()).toBe(0);
-  await deleteFile(page, `${"long-name-".repeat(20)}.txt`);
+  await choose(page, "holiday-plan.txt");
+  await expect(row(page, "holiday-plan.txt")).toBeVisible();
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(`${request.url()} ${request.postData() ?? ""}`));
+  const search = page.getByRole("searchbox", { name: "Search files" });
+  await search.pressSequentially("HOLIDAY");
+  await expect(row(page, FIRST)).toHaveCount(0);
+  await expect(row(page, "holiday-plan.txt")).toBeVisible();
+  await search.fill("holiday nothing");
+  await expect(page.getByText("No file has that name.")).toBeVisible();
+  // Long enough for the regular health check, which must be the only request.
+  await expect.poll(() => requests.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(requests.filter((request) => !request.includes("/api/health/ready"))).toEqual([]);
+  expect(requests.join().toLowerCase()).not.toContain("holiday");
+  expect(await page.evaluate(() => location.href + JSON.stringify([localStorage, sessionStorage]))).not.toContain("holiday");
+  await search.fill("");
+  await expect(row(page, FIRST)).toBeVisible();
+  await deleteFile(page, "holiday-plan.txt");
+});
+
+test("the menu has only pages that exist, and opens on a phone", async ({ page }) => {
+  await logIn(page);
+  const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
+  await expect(links).toHaveText(["My files", "Storage nodes"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(links).toHaveCount(0);
+  const opener = page.getByRole("button", { name: "Open the menu" });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu.getByRole("link", { name: "My files" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await menu.getByRole("link", { name: "Storage nodes" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Storage nodes" })).toBeInViewport();
+});
+
+test("the pages fit every width", async ({ page }) => {
+  const checkWidths = async () => {
+    for (const width of [320, 390, 768, 800, 1000, 1280]) {
+      await page.setViewportSize({ width, height: 640 });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `${page.url()} at ${String(width)}`).toBe(0);
+    }
+  };
+  await page.goto("/");
+  await expect(page.locator(".beam")).toHaveCount(6);
+  await checkWidths();
+  await page.goto("/files");
+  await checkWidths();
+  await logIn(page);
+  const name = `${"long-name-".repeat(20)}.txt`;
+  await choose(page, name);
+  await expect(row(page, name)).toBeVisible();
+  await checkWidths();
+  await deleteFile(page, name);
 });
 
 test("reduced motion stops every animation", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  // Each beam becomes a full line, so the way to the nodes can still be seen.
+  await expect(page.locator(".beam")).toHaveCount(6);
+  await expect(page.locator(".beam").first()).toHaveCSS("stroke-dasharray", "none");
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
-  // The picture shows its last moment: the pieces are in the nodes.
-  await expect(page.locator(".story-open")).toHaveCSS("opacity", "0");
-  await expect(page.locator(".story-courier").first()).toHaveCSS("opacity", "1");
 });
 
-test("the chosen theme stays after a reload", async ({ page }) => {
+test("dark is the default, and the chosen theme stays after a reload", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Use dark mode" }).click();
-  await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe('{"theme":"dark"}');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await page.getByRole("button", { name: "Use light mode" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe('{"theme":"light"}');
 });
 
-for (const colorScheme of ["light", "dark"] as const) {
+for (const theme of ["light", "dark"] as const) {
   for (const width of [1280, 390]) {
-    test(`accessibility rules, ${colorScheme}, ${String(width)} wide`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    test(`accessibility rules, ${theme}, ${String(width)} wide`, async ({ page }) => {
+      if (theme === "light") await useLightMode(page);
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/");
       await expect(page.getByText("All 5 nodes are up.")).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await checkAccessibility(page, "home");
       await page.goto("/files");
       await checkAccessibility(page, "login");
       await logIn(page);
       await choose(page, "checked.txt");
-      await expect(card(page, "checked.txt")).toBeVisible();
+      await expect(row(page, "checked.txt")).toBeVisible();
       await checkAccessibility(page, "files after an upload");
-      await card(page, "checked.txt").getByRole("button", { name: "Delete" }).click();
+      if (width < 500) {
+        await page.getByRole("button", { name: "Open the menu" }).click();
+        await checkAccessibility(page, "menu");
+        await page.keyboard.press("Escape");
+      }
+      await row(page, "checked.txt").getByRole("button", { name: "Delete" }).click();
       await checkAccessibility(page, "delete dialog");
       await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-      await expect(card(page, "checked.txt")).toHaveCount(0);
+      await expect(row(page, "checked.txt")).toHaveCount(0);
     });
   }
 }
@@ -298,14 +371,18 @@ for (const colorScheme of ["light", "dark"] as const) {
 test("one node down: the page says so, and that the files are safe @one-down", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("4 of 5 nodes are up. Files can still be opened and uploaded.")).toBeVisible();
+  // A beam goes to the lock and to four nodes. The way to the fifth is broken.
+  await expect(page.locator(".beam")).toHaveCount(5);
+  await expect(page.locator(".beam-line.is-broken")).toHaveCount(1);
+  await expect(page.locator(".hero-node.is-down")).toContainText("Node 2Down");
   await logIn(page);
   const health = page.getByRole("region", { name: "Node 2 is down" });
   await expect(health).toContainText("Your files are safe.");
   await expect(health).toContainText("You can still upload.");
-  await expect(card(page, FIRST)).toContainText("Safe. 4 of 5 pieces can be reached.");
+  await expect(row(page, FIRST)).toContainText("4 of 5Safe");
   await choose(page, "during-problem.txt");
   await expect(page.getByRole("region", { name: "Uploads" })).toContainText("Node 2 did not store every piece.");
-  await expect(card(page, "during-problem.txt")).toContainText("4 of 5");
+  await expect(row(page, "during-problem.txt")).toContainText("4 of 5");
   await checkAccessibility(page, "files with a node down");
   await deleteFile(page, "during-problem.txt");
 });
@@ -316,9 +393,9 @@ test("two nodes down: files open, uploads wait @two-down", async ({ page }) => {
   await expect(health).toContainText("Your files are safe.");
   await expect(health).toContainText("No spare piece is left");
   await expect(health).toContainText("Uploads wait until 4 nodes are up.");
-  await expect(page.getByRole("button", { name: "Choose files" })).toBeDisabled();
-  await expect(card(page, FIRST)).toContainText("no spare piece is left");
+  await expect(page.getByRole("button", { name: "Upload" })).toBeDisabled();
+  await expect(row(page, FIRST)).toContainText("3 of 5Opens, but no spare piece");
   const waiting = page.waitForEvent("download");
-  await card(page, FIRST).getByRole("button", { name: "Download" }).click();
+  await row(page, FIRST).getByRole("button", { name: "Download" }).click();
   expect(await (await waiting).failure()).toBeNull();
 });

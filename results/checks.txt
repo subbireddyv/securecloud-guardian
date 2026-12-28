@@ -1,0 +1,13 @@
+Tests that passed in one full run of scripts\check.ps1. No test failed.
+Date: 2026-12-28
+Code: commit eaf819a
+
+backend                              366
+website, in Node.js                  155
+encryption and demo, in Chromium     110  (84 of them are the encryption tests again)
+activity service                      82
+whole app in Chromium                 82  (also with stopped nodes, damaged pieces and a 512 MiB file)
+storage node                          26
+login service                         15
+demo pages in Chromium                13
+total                                849

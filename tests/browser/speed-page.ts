@@ -24,6 +24,16 @@ async function digestOf(blob: Blob): Promise<string> {
   return sha256(new TextEncoder().encode(hashes));
 }
 
+/** A file on disk, like one that a user chooses. Chromium cannot read 512 MiB made in memory. */
+async function randomFileOnDisk(mib: number): Promise<Blob> {
+  const folder = await navigator.storage.getDirectory();
+  const handle = await folder.getFileHandle("speed.bin", { create: true });
+  const file = await handle.createWritable();
+  for (let i = 0; i < mib; i += 1) await file.write(randomFile(1));
+  await file.close();
+  return handle.getFile();
+}
+
 function randomFile(mib: number): Blob {
   const parts: Blob[] = [];
   for (let i = 0; i < mib; i += 1) {
@@ -84,7 +94,8 @@ async function createAccounts(names: string[]): Promise<void> {
 
 async function measure(): Promise<void> {
   const session = await logIn(query.get("user") ?? "", PASSWORD);
-  const data = query.has("mib") ? randomFile(Number(query.get("mib"))) : undefined;
+  const mib = Number(query.get("mib"));
+  const data = mib ? await (query.has("disk") ? randomFileOnDisk(mib) : randomFile(mib)) : undefined;
   const digest = data ? await digestOf(data) : (query.get("digest") ?? "");
   // One transfer that is not counted.
   if (data) {

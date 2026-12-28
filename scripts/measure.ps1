@@ -41,7 +41,7 @@ try {
     Invoke-Step { Invoke-Compose up -d --wait @app }
 
     Invoke-Speed "setup"
-    Invoke-Speed "sizes"
+    foreach ($mib in 1, 10, 100, 512) { Invoke-Speed "sizes" $mib }
     $refused = [ordered]@{}
     foreach ($users in 1, 5, 10) {
         $earlier = Get-RefusedCount

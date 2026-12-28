@@ -138,9 +138,9 @@ const steps: Record<string, () => Promise<void>> = {
     save("browser", execFileSync(CHROMIUM, ["--version"], { encoding: "utf8" }).trim());
   },
   sizes: async () => {
-    for (const [mib, repeats] of [[1, 10], [10, 10], [100, 5], [512, 5]] as const) {
-      await measure(`${String(mib)} MiB`, repeats, ["speed-0"], { mib: String(mib) });
-    }
+    const mib = Number(label);
+    const query = { mib: label, ...(mib > 100 ? { disk: "yes" } : {}) };
+    await measure(`${label} MiB`, mib > 10 ? 5 : 10, ["speed-0"], query);
   },
   users: async () => {
     const count = Number(label);

@@ -98,13 +98,26 @@ async def _record_chunk(
     return True
 
 
-async def save_chunk(services: Services, file_id: UUID, number: int, chunk: bytes) -> None:
+async def _nodes_with_chunk(services: Services, file_id: UUID, number: int) -> list[int]:
+    async with services.engine.connect() as connection:
+        rows = await connection.scalars(
+            text("""
+                SELECT node FROM pieces
+                WHERE file_id = :file_id AND number = :number AND stored ORDER BY node
+            """),
+            {"file_id": file_id, "number": number},
+        )
+        return list(rows)
+
+
+async def save_chunk(services: Services, file_id: UUID, number: int, chunk: bytes) -> list[int]:
+    """Returns the nodes that have stored their piece."""
     async with _writing(services, file_id, number):
         sha256 = await asyncio.to_thread(lambda: hashlib.sha256(chunk).digest())
         saved = await _saved_chunk_hash(services, file_id, number)
         if saved is not None:
             if hmac.compare_digest(saved, sha256):
-                return
+                return await _nodes_with_chunk(services, file_id, number)
             raise ApiError(409, "chunk_already_saved")
 
         pieces = await asyncio.to_thread(split_chunk, chunk)
@@ -114,6 +127,7 @@ async def save_chunk(services: Services, file_id: UUID, number: int, chunk: byte
         if not await _record_chunk(services, file_id, number, sha256, pieces, stored):
             # The upload expired meanwhile. Its file is cleaned up when this writer is done.
             raise ApiError(404, "not_found")
+        return [node for node, is_stored in enumerate(stored) if is_stored]
 
 
 async def piece_hashes(services: Services, file_id: UUID, number: int) -> list[bytes]:

@@ -95,7 +95,7 @@ async def test_upload_and_download(services: Services, sender: Person, size: int
     assert (await download(sender, upload, len(upload.chunks))).status_code == 404
     [entry] = (await sender.client.get("/api/files")).json()
     assert entry["encryptedDetails"] == encode(upload.details)
-    assert (entry["size"], entry["needsRepair"]) == (size, False)
+    assert (entry["size"], entry["missingPieces"]) == (size, [])
 
 
 async def test_an_upload_id_works_once_even_at_the_same_moment(sender: Person) -> None:
@@ -126,7 +126,7 @@ async def test_a_file_with_missing_chunks_cannot_be_finished(sender: Person) -> 
 async def test_repeated_chunks(services: Services, sender: Person) -> None:
     upload = await start_upload(sender)
     same = await asyncio.gather(*(send_chunk(sender, upload) for _ in range(4)))
-    assert [reply.status_code for reply in same] == [204] * 4
+    assert [reply.status_code for reply in same] == [200] * 4
     original = upload.chunks[0]
     upload.chunks[0] = os.urandom(len(original))
     assert (await send_chunk(sender, upload)).json() == {"detail": "chunk_already_saved"}
@@ -207,12 +207,30 @@ async def test_one_broken_node_during_an_upload(
     break_nodes(1)
     upload = await upload_file(sender)
     assert (await download(sender, upload)).content == upload.chunks[0]
-    assert (await sender.client.get("/api/files")).json()[0]["needsRepair"] is True
+    assert (await sender.client.get("/api/files")).json()[0]["missingPieces"] == [["node2"]]
     break_nodes()
     report = await repair(services)
     assert report.repaired >= 1
     assert await stored_pieces(services, upload.file_id) == 5
-    assert (await sender.client.get("/api/files")).json()[0]["needsRepair"] is False
+    assert (await sender.client.get("/api/files")).json()[0]["missingPieces"] == []
+
+
+async def test_a_chunk_reply_names_the_nodes_that_stored_it(
+    sender: Person, break_nodes: BreakNodes
+) -> None:
+    upload = await start_upload(sender, 2 * CHUNK_BYTES + 1)
+    replies = []
+    for number, broken in enumerate([0, 3, 3]):
+        break_nodes(broken)
+        replies.append((await send_chunk(sender, upload, number)).json())
+    # The repeated chunk is not stored again, so its reply comes from the database.
+    replies.append((await send_chunk(sender, upload, 0)).json())
+    without_1 = {"storedOn": ["node2", "node3", "node4", "node5"]}
+    without_4 = {"storedOn": ["node1", "node2", "node3", "node5"]}
+    assert replies == [without_1, without_4, without_4, without_1]
+    assert (await finish(sender, upload)).status_code == 204
+    [entry] = (await sender.client.get("/api/files")).json()
+    assert sorted(entry["missingPieces"]) == [["node1"], ["node4"]]
 
 
 async def test_two_broken_nodes(sender: Person, break_nodes: BreakNodes) -> None:
@@ -226,7 +244,7 @@ async def test_two_broken_nodes(sender: Person, break_nodes: BreakNodes) -> None
     break_nodes(0, 1, 4)
     assert (await download(sender, ready)).json() == {"detail": "not_enough_nodes"}
     break_nodes()
-    assert (await send_chunk(sender, waiting)).status_code == 204
+    assert (await send_chunk(sender, waiting)).status_code == 200
 
 
 async def test_changed_pieces_are_ignored_and_repaired(services: Services, sender: Person) -> None:
@@ -253,10 +271,10 @@ async def test_expired_uploads_are_removed(
     services: Services, sender: Person, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     kept, unfinished = await upload_file(sender), await start_upload(sender)
-    assert (await send_chunk(sender, unfinished)).status_code == 204
+    assert (await send_chunk(sender, unfinished)).status_code == 200
     monkeypatch.setattr(services.settings, "upload_lifetime", timedelta(seconds=0.5))
     expired = await start_upload(sender)
-    assert (await send_chunk(sender, expired)).status_code == 204
+    assert (await send_chunk(sender, expired)).status_code == 200
     await asyncio.sleep(0.6)
     assert (await send_chunk(sender, expired)).status_code == 404
     assert (await finish(sender, expired)).status_code == 404
@@ -372,6 +390,6 @@ async def test_large_chunks_do_not_block_other_requests(
         assert (await anyone.get("/api/health/live")).status_code == 200
         slowest = max(slowest, time.monotonic() - started)
         await asyncio.sleep(0.005)
-    assert all(reply.status_code == 204 for reply in await work)
+    assert all(reply.status_code == 200 for reply in await work)
     # Generous, so a busy computer does not fail the test. Blocking takes far longer.
     assert slowest < 0.5

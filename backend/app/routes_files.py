@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.access import FileUser, Sender, ServicesDep, User, limited
 from app.audit import audit
 from app.cleanup import purge_file
+from app.config import NODE_NAMES
 from app.errors import ApiError
 from app.file_format import (
     CHUNK_BYTES,
@@ -120,10 +121,14 @@ async def _read_exactly(request: Request, size: int) -> bytes:
     return bytes(body)
 
 
-@router.put("/uploads/{upload_id}/chunks/{number}", status_code=204)
+class ChunkSaved(Message):
+    stored_on: list[str]
+
+
+@router.put("/uploads/{upload_id}/chunks/{number}")
 async def upload_chunk(
     upload_id: UUID, number: ChunkNumber, request: Request, sender: Sender, services: ServicesDep
-) -> None:
+) -> ChunkSaved:
     async with services.engine.connect() as connection:
         upload = await _open_upload(connection, upload_id, sender)
     if number >= upload.chunks:
@@ -131,7 +136,8 @@ async def upload_chunk(
     # The body is read only after a slot is free. Until then nginx holds it.
     async with services.chunk_slots:
         chunk = await _read_exactly(request, encrypted_chunk_size(upload.size, number))
-        await save_chunk(services, upload.file_id, number, chunk)
+        nodes = await save_chunk(services, upload.file_id, number, chunk)
+    return ChunkSaved(stored_on=[NODE_NAMES[node] for node in nodes])
 
 
 class UploadFinish(Message):
@@ -201,7 +207,8 @@ class FileEntry(Message):
     sender_id: UUID
     sender_username: str
     sender_public_key: PublicKey
-    needs_repair: bool
+    # The nodes without their piece, once for each different case among the chunks.
+    missing_pieces: list[list[str]]
 
 
 @router.get("/files")
@@ -212,9 +219,10 @@ async def list_files(user: FileUser, services: ServicesDep) -> list[FileEntry]:
                 SELECT f.id, f.size, f.chunks, f.created_at, f.encrypted_details, f.file_hash,
                     k.wrapped_key, k.sender_id, u.username AS sender_username,
                     u.public_key AS sender_public_key,
-                    EXISTS (
-                        SELECT 1 FROM pieces p WHERE p.file_id = f.id AND NOT p.stored
-                    ) AS needs_repair
+                    ARRAY(
+                        SELECT DISTINCT string_agg(p.node::text, ',' ORDER BY p.node)
+                        FROM pieces p WHERE p.file_id = f.id AND NOT p.stored GROUP BY p.number
+                    ) AS gaps
                 FROM file_keys k
                 JOIN files f ON f.id = k.file_id
                 JOIN users u ON u.id = k.sender_id
@@ -223,7 +231,12 @@ async def list_files(user: FileUser, services: ServicesDep) -> list[FileEntry]:
             """),
             {"user": user.id},
         )
-        return [FileEntry(**row) for row in rows.mappings()]
+        entries = []
+        for row in rows.mappings():
+            values = dict(row)
+            missing = [[NODE_NAMES[int(n)] for n in gap.split(",")] for gap in values.pop("gaps")]
+            entries.append(FileEntry(**values, missing_pieces=missing))
+        return entries
 
 
 @router.get("/files/{file_id}/chunks/{number}")

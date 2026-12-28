@@ -151,7 +151,7 @@ async def send_chunk(sender: Person, upload: Upload, number: int = 0) -> httpx.R
 async def upload_file(sender: Person, size: int = 10) -> Upload:
     upload = await start_upload(sender, size)
     for number in range(len(upload.chunks)):
-        assert (await send_chunk(sender, upload, number)).status_code == 204
+        assert (await send_chunk(sender, upload, number)).status_code == 200
     reply = await sender.client.post(
         f"/api/uploads/{upload.upload_id}/finish", json=upload.finish_body()
     )

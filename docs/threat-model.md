@@ -36,12 +36,19 @@ tested. A defence marked with a later phase is not built or not fully tested yet
 | Find valid usernames through login or recovery | The OPAQUE identifier is the username, and every failure gets the same reply | Phase 3 |
 | Send requests from another program on localhost | Origin check on every request that changes something | Phase 3 |
 | Avoid request limits with a false address header | nginx overwrites the header | Phase 3 |
-| Use up the disk | Storage limit per user, exact chunk sizes, expired uploads are removed | Phase 3 |
+| Use up the disk | Storage limit per user and for the whole system, exact chunk sizes, expired uploads are removed | Phases 3 and 4 |
 | Leave a half-written piece after a crash | Pieces get their final name only when complete | Phase 3 |
 | Move a wrapped key to another file or user | File, sender and receiver IDs are in the HPKE info | Phase 2 |
 | Replace a file's content, as a receiver who knows the file key and controls the server | The file hash is in the HPKE info, and the browser recalculates it | Phase 2 |
 | Pretend that a file came from someone else | HPKE auth mode uses the sender's private key | Phase 2 |
-| Swap a receiver's public key | Fingerprints and an encrypted known-keys list | Phase 4 |
+| Swap a receiver's public key | Fingerprints and an encrypted known-keys list. A changed key stops sharing | Phase 4 |
+| Become an admin through sign-up | Sign-up always creates the role `user`. Admin invites come only from a command on the server | Phase 4 |
+| Fill the system with new accounts | Limits on new and waiting accounts, and an admin can switch to invite only | Phase 4 |
+| Collect the names of all users | A person is found only by exact name, with a rate limit. Only admins see a list | Phase 4 |
+| Lock everybody out of the admin pages | One active admin always remains | Phase 4 |
+| Take over an account through an open session | A password change needs the current password | Phase 4 |
+| See files after a logout, in the page or with Back | Logout and expiry stop transfers and remove keys and names from the page | Phase 4 |
+| Find a password in the audit log | A name typed for an unknown user is never recorded | Phase 4 |
 | Download after access is removed | Access is checked on every request | Phase 5 |
 | Replay an upload | Upload IDs work once | Phase 5 |
 | Send too many requests | Rate limits on login, recovery and uploads | Phase 5 |
@@ -59,7 +66,8 @@ the server.
 
 **Weak passwords, if the whole server is stolen.** The database together with the
 OPAQUE setup lets an attacker guess passwords offline. Argon2id makes each guess
-slower but does not save a weak password.
+slower but does not save a weak password. The password rule helps, but it runs only in the
+browser. The server never sees a password and cannot enforce the rule.
 
 **A receiver who already had access.** They may have saved the file or its key.
 Removing them only stops new downloads. To shut them out of future copies, upload
@@ -97,6 +105,14 @@ can expose files and keys.
 **Large attacks on availability.** Rate limits stop simple floods only. They are
 kept in memory and reset when the backend restarts.
 
+**Blocking open sign-up.** Somebody can use up the limit on new or waiting accounts. Nobody
+else can then sign up without an invite for up to an hour. They can also use up the total
+space with many accounts. An admin can switch to invite only, disable accounts and lower
+the limits. Invites still work.
+
+**Keys in the memory of the browser after logout.** The page drops them, but JavaScript
+cannot overwrite memory for certain.
+
 **Future quantum computers.** The P-256 key wrapping is not safe against them. Data
 saved today could be opened later.
 
@@ -104,14 +120,16 @@ saved today could be opened later.
 Another web server on `localhost` could read the session cookie if you open its page.
 It could then act as you, but the cookie does not open any key.
 
-**Names of accounts, for people with some access.** Someone with an invite can see that
-a name is taken. A sender can check if a username exists.
+**Names of accounts.** Sign-up shows if a name is taken, because two people cannot have the
+same one. With open sign-up, anyone can test names this way, 10 per minute and address. Any
+user can also look up an exact name. Login and recovery do not show it. The app
+treats a username as public, so it should not contain anything private.
 
 **A file name shown before the download.** The browser checks the name against the
 sender's hash only when the whole file has arrived. Before that, a receiver who also
 controls the server could show a wrong name.
 
-**A disabled sender's files.** Receivers keep access to files that were shared earlier.
+**A disabled user's files.** Receivers keep access to files that were shared earlier.
 
 **Use without HTTPS on other devices.** The app listens only on this computer. Any
 other setup needs HTTPS.

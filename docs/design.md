@@ -1,9 +1,8 @@
 # Design
 
-Phases 1 to 3 are built: the services, the encryption and key code, the API, the
-storage nodes and a TypeScript client. The home, login and "My files" pages are built
-too. Sign-up, recovery, sharing and admin pages are not, and the known-keys list is
-still a design.
+This describes how the app works. All of it is built: the services, the encryption and
+key code, the API, the storage nodes and the website. A separate set of attack tests and
+speed measurements comes later.
 
 ## Services
 
@@ -163,7 +162,7 @@ used as another type.
 Before encryption, the private key is in PKCS#8 form, the standard WebCrypto
 export.
 
-The known-keys list is JSON: user ID, public key, when it was first seen, and
+The known-keys list is JSON: username, user ID, public key, when it was first seen, and
 whether the user confirmed the fingerprint. The server can still return an older
 version of the list. See the threat model.
 
@@ -176,16 +175,27 @@ file details.
 |---|---|
 | Username | 3 to 32 characters from `a-z 0-9 . _ -` |
 | Invite | Works once, within 7 days |
-| Account that was not activated | Removed after 1 hour. The person needs a new invite |
+| Sign-up, after the first step | 10 minutes |
+| Account that was not activated | Removed after 1 hour. Its name is free again then |
+| New accounts without an invite | 30 per hour in the whole system |
+| Waiting accounts without an invite | 20 in the whole system |
 | Waiting login | 60 seconds |
 | Session | 8 hours |
 | Recovery, after the code was accepted | 10 minutes |
 | Unfinished upload | 24 hours |
-| Storage per user | 2 GiB of encrypted data. Unfinished uploads count |
+| Storage per user | 2 GiB of encrypted data. Unfinished uploads count. An admin can change it |
+| Storage for all users together | 20 GiB of encrypted data. An admin can change it |
+| Known-keys list | 192 KiB |
 | Encrypted file details | 4 KiB plus the 16-byte tag |
 | Logins, sign-ups and recoveries | 10 of each per minute and address |
+| Looking up a person | 30 per minute and address |
 | New uploads | 60 per minute and address |
 | All requests | 1200 per minute and address |
+
+The nodes need about 1.7 times the stored size, because 5 pieces are kept and 3 are
+enough. The total limit also counts deleted files until every node has removed its
+pieces. The limits are checked while the settings row is locked, so many requests at the
+same moment cannot pass them together.
 
 Request limits are kept in the backend's memory. They use the address that nginx
 sees. nginx overwrites `X-Real-IP`, so a value sent by the client has no effect.
@@ -204,17 +214,46 @@ every time.
 
 ## Sign-up
 
-1. An admin creates a one-time invite with a role. A command in the backend
-   container creates the first admin invite. The same command helps if every admin
-   is locked out.
-2. The browser runs OPAQUE registration with the username as the identifier. It
+Anyone can create an account. An admin can change this to invite only, and back. Every new
+account has the role `user`. The browser cannot ask for another role, and invites from the
+website also create users. Only a command in the backend container makes an invite for an
+admin:
+
+    python -m app.cli invite-admin
+
+It is needed for the first admin, and helps if every admin is locked out.
+
+1. The browser runs OPAQUE registration with the username as the identifier. It
    uses Argon2id with 64 MiB of memory, 3 passes and 4 lanes.
-3. The server sends the user ID, which was chosen with the invite. The browser makes
-   the key pair, master key and shares, and sends the protected records. The invite
-   is now used, and the account waits for activation.
-4. The user types 3 groups of the recovery code, chosen at random. If they are right,
-   the browser sends the recovery proof. The server compares it with the stored hash
-   and activates the account.
+2. The server checks the sign-up mode or the invite, and whether the name is free. It
+   returns the user ID and a sign-up token that works once.
+3. The browser makes the key pair, master key and shares, and sends the protected records
+   with the token. The server checks the mode, the invite, the limits and the name again.
+   An invite is now used, and the account waits for activation.
+4. The browser shows the recovery code once, with Copy and Download. The user types 3 groups
+   of it, chosen at random. If they are right, the browser sends the recovery proof. The
+   server compares it with the stored hash and activates the account.
+
+If two people sign up with the same name at the same moment, the database accepts one. The
+other gets the message that the name is taken. If the page is closed before step 4, the
+name stays taken until the waiting account is removed, after at most 1 hour.
+
+The limits on new and waiting accounts are for sign-ups without an invite. Invites still
+work when the limits are reached.
+
+## Password rule
+
+A new password needs at least 12 characters, with an uppercase letter, a lowercase letter,
+a number and a special character. It must not be a common password with small changes, such
+as `P@ssw0rd2026!`, or contain the username. The page shows each rule and marks it when it
+is met. The rule is used at sign-up, with and without an invite, in recovery, and when the
+password is changed. The login page does not use it, so older passwords still work.
+
+**The server cannot check this rule.** It never sees a password, and the page does not send
+the result of the check, because the server could not trust it. Somebody who changes the page
+or writes their own client can choose a weak password for their own account. The list of
+common passwords is short and part of the page. Asking an outside service about leaked
+passwords would tell it something about the password.
 
 ## Login
 
@@ -235,6 +274,10 @@ Rules for the login state:
 - It expires after 60 seconds, and the number of waiting logins is limited.
 - A backend restart loses it. The user logs in again.
 
+The browser already notices a wrong password in step 3. It then sends a final message that
+the server refuses, so that the failed login is recorded. A login that is never finished is
+recorded as failed when its state expires.
+
 This needs a single backend process. Unknown, disabled and not yet activated users
 all get the same replies as a user with a wrong password.
 
@@ -242,9 +285,35 @@ Sessions use an `HttpOnly`, `SameSite=Strict` cookie. The database stores only a
 of its value. Every request checks that the user is still active. Keys stay in page
 memory, so refreshing the page means logging in again.
 
+### Logout and expiry
+
+A session ends in the page on logout, when its 8 hours are over, when the server refuses
+it, or when another tab logs out or logs in. The page asks the server every 30 seconds and
+when the tab becomes visible. Then it:
+
+- stops running uploads and downloads,
+- drops its references to the keys and removes file names and people from the page,
+- shows the login page. Back cannot show the files again, because every page of the app
+  needs the session object, and that is gone.
+
+JavaScript cannot overwrite memory for certain. A key may stay in the memory of the
+browser until it reuses that space. The worker that handled the password is closed after
+each use.
+
+When the last session of a user ends, the server removes their unfinished uploads.
+
 `SameSite` does not separate ports: every other program on `localhost` counts as the
 same site. The backend therefore checks the `Origin` header on every request that
 changes something, and refuses a missing or different one.
+
+## Changing the password
+
+1. The browser proves the current password with a new OPAQUE login. An open session alone is
+   not enough.
+2. It registers the new password, encrypts share 1 with the new export key, and sends both.
+3. The server replaces the two records and ends all other sessions of the user.
+
+The shares do not change, so the recovery code stays the same.
 
 ## Upload
 
@@ -268,7 +337,9 @@ with different content is refused.
 Every chunk must have the exact size that follows from the file size. nginx accepts
 4 MiB plus the tag on the chunk route only, and 32 KiB on every other route.
 
-An upload that is not finished in time is removed with its pieces.
+The owner can cancel an upload that is not finished. The browser also does this after an
+error. The space is free at once, and the pieces are deleted. An upload that is not
+finished in time is removed in the same way.
 
 ## Download
 
@@ -297,12 +368,27 @@ When sharing, the sender uses only the hash that opened their own wrapped key, n
 a new value from the server. The owner's own copy
 uses the same format, with the owner as sender and receiver.
 
-Before sharing, the browser compares the receiver's public key with the known-keys
-list. A new key shows its fingerprint, which is the first 20 bytes of the SHA-256
-of the uncompressed public key, in hex. A changed key stops sharing until the
-user confirms it.
+The sender types the exact username. There is no list of users and no search by a part of
+a name. The browser shows the fingerprint of the key: the first 20 bytes of the SHA-256 of
+the uncompressed public key, in hex and as a pattern of 160 squares, one for each bit.
 
-Removing a receiver deletes their wrapped key and blocks new downloads at once.
+The browser compares the key with the known-keys list:
+
+| State | Meaning |
+|---|---|
+| Not checked | The key is new, or nobody has confirmed its fingerprint. Sharing is allowed |
+| Checked | The user confirmed that the fingerprint matches |
+| Key changed | It differs from the remembered key. Sharing stops until the user confirms the new one |
+
+An entry is found by username. The server therefore cannot hide a changed key by giving
+the name a new user ID. The senders of received files are compared in the same way.
+
+The server stores the encrypted list with a version number. A save names the version that
+it started from. If another tab saved first, the server refuses. The browser then reads the
+new list, applies its change to that, and tries again. Two tabs cannot overwrite each other.
+
+The owner sees who has access to each file. Removing a receiver deletes their wrapped key
+and blocks new downloads at once.
 
 ## Recovery
 
@@ -311,7 +397,7 @@ Removing a receiver deletes their wrapped key and blocks new downloads at once.
    wrong code get the same reply.
 2. If the proof matches, the server releases the user ID, share 2 and the encrypted
    private key. Shares 2 and 3 rebuild the master key.
-3. The user sets a new password. The browser makes three new shares and a new code.
+3. The user sets a new password, which must follow the password rule. The browser makes three new shares and a new code.
 4. The user types 3 groups of the new code. Only then does the browser send the new
    records. Until that moment the old password and code still work.
 5. The server replaces the old records and ends all sessions.
@@ -353,16 +439,34 @@ reports chunks that have fewer than 3 good pieces.
 
 ## Disabling a user
 
-An admin can disable another user. Their sessions end at once and they cannot log in
-or recover. Files that they shared earlier stay available to the receivers.
+An admin can disable another user, and enable them again. A disabled user's sessions and
+unfinished uploads end at once, and they cannot log in or recover. Files that they shared
+earlier stay available to the receivers.
+
+Admins cannot disable themselves. The rows of the active admins are locked during the
+change, so two admins cannot disable each other at the same moment. One active admin
+always remains.
 
 ## Audit log
 
-Each entry is saved in the same transaction as the action. It holds IDs and never a
-username that somebody typed, a file name, a key or a token. Actions: creating
-invites, sign-up, activation, successful and failed logins of real users, logout,
-recovery, disabling users, uploading, starting a download, sharing, removing a share,
-deleting and repairing.
+Each entry is saved in the same transaction as the action. It holds the time, the user, the
+action, the target and, for file actions, the size. A later feature can use it to warn about
+unusual activity.
+
+| Group | Actions |
+|---|---|
+| Accounts | Sign-up, activation, login, failed login, logout, password change, recovery started, finished and failed |
+| Files | Upload, cancelled upload, download, share, removed share, delete, repair |
+| Admin | Invite created and removed, user disabled and enabled, space limits, sign-up mode |
+
+The log never holds file names, passwords, keys, tokens or a name that somebody typed. It
+holds user IDs, and the names are looked up when an admin reads it. A failed login for an
+unknown name says only "unknown user", because people sometimes type their password in the
+name field.
+
+A download is recorded when it starts, and again only after 10 minutes. Asking for a later
+part of the file first does not avoid the entry. An entry shows that a download was started,
+not that it was completed.
 
 ## API
 
@@ -371,16 +475,21 @@ bytes. Errors have the form `{"detail": "a_short_code"}`.
 
 | Route | Who |
 |---|---|
-| `POST /api/signup/start`, `/finish`, `/activate` | Anyone with an invite |
+| `GET /api/signup` | Anyone. Says if sign-up is open |
+| `POST /api/signup/start`, `/finish`, `/activate` | Anyone, or with an invite in invite-only mode |
 | `POST /api/login/start`, `/finish` | Anyone |
 | `POST /api/recovery/start`, `/password`, `/finish` | Anyone with a recovery code |
-| `POST /api/logout` | Logged in |
-| `POST /api/invites` | Admin |
-| `GET /api/users`, `POST /api/users/{id}/disable` | Admin |
+| `POST /api/logout`, `GET /api/account` | Logged in |
+| `POST /api/password/start`, `/finish` | Logged in, with the current password |
+| `GET /api/overview` | Admin |
+| `GET` and `POST /api/invites`, `DELETE /api/invites/{id}` | Admin |
+| `GET /api/users`, `POST /api/users/{id}/disable`, `/enable`, `PUT /api/users/{id}/space-limit` | Admin |
+| `GET` and `PUT /api/settings` | Admin |
 | `GET /api/audit` | Admin |
-| `GET /api/receivers/{username}` | Sender |
-| `POST /api/uploads`, `PUT /api/uploads/{id}/chunks/{n}`, `POST /api/uploads/{id}/finish` | Sender |
-| `GET /api/files`, `GET /api/files/{id}/chunks/{n}` | Sender, receiver |
+| `GET` and `PUT /api/known-keys` | User |
+| `GET /api/receivers/{username}` | User |
+| `POST /api/uploads`, `PUT /api/uploads/{id}/chunks/{n}`, `POST /api/uploads/{id}/finish`, `DELETE /api/uploads/{id}` | User |
+| `GET /api/files`, `GET /api/files/{id}/chunks/{n}` | User with access |
 | `DELETE /api/files/{id}` | Owner |
 | `GET` and `POST /api/files/{id}/shares`, `DELETE /api/files/{id}/shares/{user}` | Owner |
 
@@ -388,17 +497,21 @@ A file that belongs to somebody else gives the same 404 as one that does not exi
 
 ## Roles
 
-| Action | Admin | Sender | Receiver |
-|---|---|---|---|
-| Invite, disable and list users | yes | no | no |
-| Read the audit log | yes | no | no |
-| Upload and share files | no | yes | no |
-| Download files shared with them | no | yes | yes |
+| Action | Admin | User |
+|---|---|---|
+| Invite, list, disable and enable users | yes | no |
+| Change the sign-up mode and the space limits | yes | no |
+| Read the audit log | yes | no |
+| Upload, share and receive files | no | yes |
+
+The server checks the role on every request. The pages only follow it: after login, admins
+see the admin pages and users see their files.
 
 ## Website
 
 - Keys and file names are only in the memory of the page. Moving between pages does not
   load a new page, so an upload goes on. A reload needs a new login.
+- Uploads can be cancelled one by one.
 - The password steps run in a worker, because Argon2id would freeze the page.
 - `localStorage` holds only the choice of light or dark mode. Dark is the default.
 - The search compares names in the browser. The text is never sent or stored.
@@ -419,7 +532,8 @@ A file that belongs to somebody else gives the same 404 as one that does not exi
 
 | Table | Main contents |
 |---|---|
-| `users` | Username, role, state, OPAQUE record, public key, encrypted private key, encrypted share 1, share 2, recovery proof hash |
+| `users` | Username, role, state, OPAQUE record, public key, encrypted private key, encrypted share 1, share 2, recovery proof hash, encrypted known-keys list and its version, own space limit |
+| `app_settings` | One row: sign-up mode, normal space limit, total space limit |
 | `invites` | Hash of the invite token, future user ID, role, expiry, used time |
 | `sessions` | Hash of the session token, user, expiry |
 | `files` | Owner, state, size, number of chunks, encrypted details, file hash |
@@ -428,6 +542,3 @@ A file that belongs to somebody else gives the same 404 as one that does not exi
 | `pieces` | File, chunk number, node, SHA-256, whether the node has stored it |
 | `file_keys` | File, sender, receiver, wrapped key |
 | `audit_log` | Time, actor, action, target, details |
-
-The encrypted known-keys list is added in Phase 4, together with the code that
-compares keys.

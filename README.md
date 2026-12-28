@@ -8,9 +8,10 @@ Related paper (2024): https://doi.org/10.32628/IJSRSET24116162
 
 ## Status
 
-The project is being built in phases. You can log in, upload, download and delete files
-in the browser. Sign-up, recovery, sharing and the admin tasks work in the API, but
-**they have no web pages yet**. The documents below describe the full design.
+The project is being built in phases. In the browser you can create an account, upload,
+download, share and delete files, and recover a forgotten password with a recovery code.
+Admins manage users, invites, limits and the audit log, but cannot open files. A separate
+set of attack tests and speed measurements is not done yet.
 
 ## Run it
 
@@ -29,7 +30,9 @@ docker compose down
 
 Adding `-v` to that command also deletes all data and secrets.
 
-Accounts are by invite only. This prints an invite for the first admin. It works once:
+Anyone who can open the website can create an account. An admin can change this to invite
+only. Nobody becomes an admin through sign-up. This prints an invite for an admin, which
+works once:
 
 ```powershell
 docker compose exec backend python -m app.cli invite-admin

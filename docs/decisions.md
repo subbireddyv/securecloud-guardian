@@ -107,3 +107,21 @@ from those projects have to be copied by hand. The licences are in `THIRD_PARTY_
 
 Geist, from the package `@fontsource-variable/geist` 6.0.1. The files are part of the
 project. The SIL Open Font License is next to them.
+
+## Open sign-up with one user role
+
+Everybody who is not an admin can upload, share and receive, so separate sender and receiver
+roles only made sharing back harder. Sign-up is open by default, and an admin can close it.
+Open sign-up needs limits, and it shows if a name is taken. An email check would slow down
+false accounts, but it needs a mail service and stores personal data.
+
+## Admin invites only from the command line
+
+An admin page that can create admins would let one stolen admin session create more of them.
+The person who runs the server already controls everything, so the command adds no new risk.
+
+## Known keys are found by username
+
+The username is what people type and compare. If the list used the user ID, the server could
+answer with a new ID and a new key, and the browser would see an unknown person instead of
+a changed key.

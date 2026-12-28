@@ -95,8 +95,15 @@ that Linux gets the memory of large buffers back at once.
 
 Port 8080 is often used by other local projects.
 
-## Fonts
+## Website parts
 
-Bricolage Grotesque for headings and Atkinson Hyperlegible Next for text. The second one
-is made to keep similar characters apart, which helps with file names and codes. Both
-have the SIL Open Font License, and their licences are next to the files.
+The beams and cards started from Velora UI, and the side menu, layout and table from
+Shadcn Admin. Both use the MIT License. Their versions need Tailwind, `motion` and Radix.
+Only a few parts are used, so they were rewritten with plain CSS and the browser's own
+`<dialog>`. That adds no package and works with the strict policy. The cost is that updates
+from those projects have to be copied by hand. The licences are in `THIRD_PARTY_LICENSES`.
+
+## Font
+
+Geist, from the package `@fontsource-variable/geist` 6.0.1. The files are part of the
+project. The SIL Open Font License is next to them.

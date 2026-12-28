@@ -56,3 +56,4 @@ also writes the memory use of each container to `results/`.
 - [Design](docs/design.md)
 - [Threat model](docs/threat-model.md), including what the app does not protect against
 - [Decisions](docs/decisions.md)
+- [Third-party licences](THIRD_PARTY_LICENSES)

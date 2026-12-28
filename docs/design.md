@@ -400,7 +400,11 @@ A file that belongs to somebody else gives the same 404 as one that does not exi
 - Keys and file names are only in the memory of the page. Moving between pages does not
   load a new page, so an upload goes on. A reload needs a new login.
 - The password steps run in a worker, because Argon2id would freeze the page.
-- `localStorage` holds only the choice of light or dark mode.
+- `localStorage` holds only the choice of light or dark mode. Dark is the default.
+- The search compares names in the browser. The text is never sent or stored.
+- Beams follow real data. On the home page, none goes to a node that is down. During an
+  upload, they move only while a part is on its way, and a bar grows when its node has
+  confirmed a piece.
 - The file list names the nodes without their piece of a file. For every part of the file
   the browser counts the nodes that are up and have a piece. With 3 or more for every part,
   it says that the file can be opened. This uses what the server has recorded. A piece that

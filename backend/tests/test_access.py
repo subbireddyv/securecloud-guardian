@@ -46,6 +46,8 @@ PROTECTED: dict[str, set[Role]] = {
     "POST /api/users/{user_id}/enable": {"admin"},
     "PUT /api/users/{user_id}/space-limit": {"admin"},
     "GET /api/audit": {"admin"},
+    "GET /api/warnings": {"admin"},
+    "POST /api/warnings/{warning_id}/close": {"admin"},
     "GET /api/receivers/{username}": {"user"},
     "POST /api/uploads": {"user"},
     "PUT /api/uploads/{upload_id}/chunks/{number}": {"user"},
@@ -63,7 +65,7 @@ CHANGING = [route for route in [*PUBLIC, *PROTECTED] if not route.startswith("GE
 
 async def call(client: httpx.AsyncClient, route: str, **options: Any) -> httpx.Response:
     method, path = route.split(" ")
-    parts = {"number": "0", "username": "somebody"}
+    parts = {"number": "0", "username": "somebody", "warning_id": "1"}
     ids = dict.fromkeys(
         ("user_id", "invite_id", "upload_id", "file_id", "receiver_id"), str(uuid4())
     )

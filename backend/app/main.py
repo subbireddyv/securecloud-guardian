@@ -13,6 +13,7 @@ from app import (
     routes_files,
     routes_passwords,
     routes_signup,
+    routes_warnings,
 )
 from app.access import RequestLimits, check_origin, forbid_caching, limited
 from app.cleanup import clean_up_forever
@@ -101,6 +102,7 @@ def create_app(settings: Settings) -> FastAPI:
         routes_files,
         routes_passwords,
         routes_signup,
+        routes_warnings,
     ):
         app.include_router(module.router)
     return app

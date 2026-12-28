@@ -142,3 +142,16 @@ async def test_the_audit_log_can_be_read_in_pages(admin: Person) -> None:
     assert (invite["used"], invite["usedBy"], invite["role"]) == (False, None, "user")
     assert "token" not in invite
     UUID(invite["id"])
+
+
+async def test_the_audit_log_of_one_user(admin: Person, new_person: NewPerson) -> None:
+    person, other = await new_person("user"), await new_person("user")
+    upload = await upload_file(person)
+    await upload_file(other)
+    assert (await admin.client.post(f"/api/users/{person.id}/disable")).status_code == 204
+    found = (await admin.client.get(f"/api/audit?user={person.id}")).json()
+    assert [entry["action"] for entry in found] == ["user.disabled", "file.uploaded"]
+    assert found[1]["targetId"] == str(upload.file_id)
+    older = await admin.client.get(f"/api/audit?user={person.id}&before={found[0]['id']}")
+    assert [entry["action"] for entry in older.json()] == ["file.uploaded"]
+    assert (await admin.client.get("/api/audit?user=x")).status_code == 422

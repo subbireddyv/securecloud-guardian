@@ -35,6 +35,7 @@ class Overview(Message):
     failed_logins: int
     uploads: int
     downloads: int
+    open_warnings: int
 
 
 @router.get("/overview")
@@ -44,6 +45,8 @@ async def read_overview(_: Admin, services: ServicesDep) -> Overview:
             await connection.execute(
                 text("""
                     SELECT u.*, f.*, a.*, s.open_sign_up,
+                        (SELECT count(*) FROM activity_warnings WHERE state = 'open')
+                            AS open_warnings,
                         s.total_storage_limit AS total_limit_bytes
                     FROM app_settings s,
                         (SELECT count(*) FILTER (WHERE state = 'active') AS active_users,
@@ -266,9 +269,14 @@ class AuditEntry(Message):
 
 @router.get("/audit")
 async def read_audit_log(
-    _: Admin, services: ServicesDep, before: Annotated[int | None, Query(ge=1)] = None
+    _: Admin,
+    services: ServicesDep,
+    before: Annotated[int | None, Query(ge=1)] = None,
+    user: UUID | None = None,
 ) -> list[AuditEntry]:
     """The newest entries first. Pass the last ID as `before` to get the next page.
+
+    With a user, only what this user did, and what others did to the account.
 
     The log holds IDs only. The names are looked up now, so only real users have one.
     """
@@ -282,9 +290,10 @@ async def read_audit_log(
                 LEFT JOIN users a ON a.id = l.actor_id
                 LEFT JOIN users t ON t.id = l.target_id
                 LEFT JOIN users r ON r.id::text = l.details->>'receiver'
-                WHERE CAST(:before AS bigint) IS NULL OR l.id < :before
+                WHERE (CAST(:before AS bigint) IS NULL OR l.id < :before)
+                    AND (CAST(:user AS uuid) IS NULL OR :user IN (l.actor_id, l.target_id))
                 ORDER BY l.id DESC LIMIT :limit
             """),
-            {"before": before, "limit": AUDIT_PAGE},
+            {"before": before, "user": user, "limit": AUDIT_PAGE},
         )
         return [AuditEntry(**row) for row in rows.mappings()]

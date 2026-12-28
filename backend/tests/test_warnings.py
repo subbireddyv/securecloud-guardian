@@ -22,9 +22,9 @@ async def test_only_an_open_warning_can_be_closed(
 ) -> None:
     admin = await new_person("admin")
     path = "/api/warnings/999999999/close"
-    assert (await admin.client.post(path, json={"state": "fine"})).status_code == 404
-    for wrong in ("open", "", None):
-        assert (await admin.client.post(path, json={"state": wrong})).status_code == 422
+    assert (await admin.client.post(path, json={"state": "fine", "score": 50})).status_code == 404
+    for wrong in ({"state": "open", "score": 50}, {"state": "", "score": 50}, {"state": "fine"}):
+        assert (await admin.client.post(path, json=wrong)).status_code == 422
     async with services.engine.connect() as connection:
         count = await connection.scalar(
             text("SELECT count(*) FROM audit_log WHERE actor_id = :id"), {"id": admin.id}

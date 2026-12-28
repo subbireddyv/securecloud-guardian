@@ -62,6 +62,7 @@ def test_can_add_and_read_audit_entries(connection: Connection) -> None:
         "DELETE FROM app_settings",
         "INSERT INTO activity_warnings (score) VALUES (1)",
         "UPDATE activity_warnings SET score = 0",
+        "UPDATE activity_warnings SET found_by = 'rule'",
         "UPDATE activity_warnings SET reason = 'changed'",
         "DELETE FROM activity_warnings",
         "UPDATE activity_service SET checked_until = now()",

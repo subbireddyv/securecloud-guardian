@@ -39,11 +39,11 @@ class Finding:
 
 # Chosen in the second training, see results/activity-second-training.json.
 TOGETHER = Levels(rule=2.1, model=48, model_can_warn=True, week_rule=True)
-# For the case that both together are not better than the rules alone. The plan for it was
-# written before the final test.
+# Written down before the final test, for the case that both together are not better.
 RULES_FIRST = Levels(rule=1.85, model=48, model_can_warn=False, week_rule=False)
 
-LEVELS = TOGETHER
+# In the final test, both together were not better than the rules alone.
+LEVELS = RULES_FIRST
 
 
 def rule_score(factor: float, levels: Levels) -> float:

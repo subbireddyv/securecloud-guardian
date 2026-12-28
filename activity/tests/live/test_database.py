@@ -8,7 +8,8 @@ import pytest
 from psycopg.errors import InsufficientPrivilege, ObjectNotInPrerequisiteState
 
 from app import database
-from app.check import check_new_activity
+from app.check import check_new_activity, check_user
+from app.decide import QUIET_BINS
 from app.features import BIN_SECONDS, BINS_NEEDED, measure
 from app.model import load_model
 
@@ -38,7 +39,7 @@ def test_it_can_read_only_its_views_and_its_own_tables(connection: psycopg.Conne
         ("activity_events", "SELECT"),
         ("activity_history", "SELECT"),
         ("activity_service", "SELECT,UPDATE"),
-        ("activity_warnings", "INSERT,SELECT"),
+        ("activity_warnings", "INSERT,SELECT,UPDATE"),
     ]
     columns = connection.execute("""
         SELECT column_name FROM information_schema.columns
@@ -114,3 +115,48 @@ def test_the_matrix_has_the_events_of_the_view(connection: psycopg.Connection) -
     matrix = database.read_activity(connection, user, first, last + 1)
     assert matrix[:, :6].sum() == count
     assert np.isclose(matrix[:, 6:].sum(), size)
+
+
+def test_one_event_stays_one_warning(connection: psycopg.Connection) -> None:
+    row = connection.execute("SELECT user_id FROM activity_events LIMIT 1").fetchone()
+    assert row is not None
+    user, window = row[0], 4_000_000
+    count = "SELECT count(*) FROM activity_warnings WHERE user_id = %s"
+    before = connection.execute(count, [user]).fetchone()
+    first = database.save_warning(connection, user, window, 50, "rule", "first")
+    assert database.last_warning(connection, user) == first
+    assert database.is_still_open(connection, first)
+    raised = database.raise_warning(connection, first, window + 1, 70, "both", "worse")
+    assert database.last_warning(connection, user) == raised
+    after = connection.execute(count, [user]).fetchone()
+    assert before is not None
+    assert after == (before[0] + 1,)
+    assert (raised.id, raised.score, raised.found_by) == (first.id, 70, "both")
+
+
+def test_a_worse_event_raises_its_warning(connection: psycopg.Connection) -> None:
+    """Looks at real activity again, after making its warning lower than it should be."""
+    model = load_model()
+    check_new_activity(connection, model)
+    row = connection.execute("""
+        SELECT id, user_id, score, floor(extract(epoch FROM window_end) / 600)::bigint - 1
+        FROM activity_warnings WHERE state = 'open' ORDER BY id LIMIT 1
+    """).fetchone()
+    assert row is not None, "no open warning"
+    warning, user, score, window = row
+    connection.execute(
+        "UPDATE activity_warnings SET score = 10, found_by = 'model' WHERE id = %s", [warning]
+    )
+    assert check_user(connection, model, user, window - QUIET_BINS + 1, window + 1) >= 1
+    last = database.last_warning(connection, user)
+    assert last is not None
+    assert (last.id, last.score, last.found_by) == (warning, score, "both")
+
+
+def test_a_closed_warning_cannot_be_changed(connection: psycopg.Connection) -> None:
+    row = connection.execute(
+        "SELECT id FROM activity_warnings WHERE state <> 'open' LIMIT 1"
+    ).fetchone()
+    assert row is not None, "no closed warning"
+    with pytest.raises(InsufficientPrivilege, match="closed warning"):
+        connection.execute("UPDATE activity_warnings SET score = 1 WHERE id = %s", [row[0]])

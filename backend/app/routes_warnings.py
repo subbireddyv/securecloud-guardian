@@ -22,8 +22,9 @@ class ActivityWarning(Message):
     user_id: UUID
     username: str
     window_end: datetime
-    # From 0 to 100. It says how unusual the activity was, not how likely an attack is.
+    # From 0 to 100. It is not how likely an attack is.
     score: int
+    found_by: Literal["rule", "model", "both"]
     reason: str
     state: Literal["open", "fine", "handled"]
     closed_by: str | None
@@ -72,6 +73,7 @@ async def list_warnings(_: Admin, services: ServicesDep) -> Warnings:
                 username=row.username,
                 window_end=row.window_end,
                 score=row.score,
+                found_by=row.found_by,
                 reason=row.reason,
                 state=row.state,
                 closed_by=row.closed_by_name,
@@ -96,6 +98,8 @@ async def list_warnings(_: Admin, services: ServicesDep) -> Warnings:
 
 class ClosedState(Message):
     state: Literal["fine", "handled"]
+    # The score that the admin saw. If the warning was raised since then, it stays open.
+    score: int
 
 
 @router.post("/warnings/{warning_id}/close", status_code=204)
@@ -108,9 +112,14 @@ async def close_warning(
             text("""
                 UPDATE activity_warnings
                 SET state = :state, closed_by = :admin, closed_at = now()
-                WHERE id = :id AND state = 'open' RETURNING user_id
+                WHERE id = :id AND state = 'open' AND score = :score RETURNING user_id
             """),
-            {"id": warning_id, "state": body.state, "admin": admin.id},
+            {
+                "id": warning_id,
+                "state": body.state,
+                "score": body.score,
+                "admin": admin.id,
+            },
         )
         if user_id is None:
             raise ApiError(404, "not_found")

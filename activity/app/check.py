@@ -34,7 +34,11 @@ def check_user(
         if found.found_by is None:
             continue
         height = (last.window, last.score) if last else None
-        same_event = last is not None and last.open and window - last.window < QUIET_BINS
+        same_event = (
+            last is not None
+            and window - last.window < QUIET_BINS
+            and database.is_still_open(connection, last)
+        )
         if is_new_warning(found.score, LEVELS.model, window, height):
             reason = explain(model, measured, found.found_by, rule, LEVELS.rule)
             if last and same_event:

@@ -97,19 +97,25 @@ class SavedWarning:
     window: int
     score: int
     found_by: FoundBy
-    open: bool
 
 
 def last_warning(connection: psycopg.Connection, user: UUID) -> SavedWarning | None:
     row = connection.execute(
         """
-        SELECT id, floor(extract(epoch FROM window_end) / %s)::bigint - 1, score, found_by,
-            state = 'open'
+        SELECT id, floor(extract(epoch FROM window_end) / %s)::bigint - 1, score, found_by
         FROM activity_warnings WHERE user_id = %s ORDER BY window_end DESC LIMIT 1
         """,
         [BIN_SECONDS, user],
     ).fetchone()
     return SavedWarning(*row) if row else None
+
+
+def is_still_open(connection: psycopg.Connection, warning: SavedWarning) -> bool:
+    """Locks the warning, so no admin can close it before it is changed."""
+    row = connection.execute(
+        "SELECT state = 'open' FROM activity_warnings WHERE id = %s FOR UPDATE", [warning.id]
+    ).fetchone()
+    return row is not None and bool(row[0])
 
 
 def save_warning(
@@ -128,7 +134,7 @@ def save_warning(
         [user, (window + 1) * BIN_SECONDS, score, found_by, reason],
     ).fetchone()
     assert row is not None  # noqa: S101
-    return SavedWarning(row[0], window, score, found_by, True)
+    return SavedWarning(row[0], window, score, found_by)
 
 
 def raise_warning(
@@ -148,7 +154,7 @@ def raise_warning(
         """,
         [(window + 1) * BIN_SECONDS, score, found_by, reason, warning.id],
     )
-    return SavedWarning(warning.id, window, score, found_by, True)
+    return SavedWarning(warning.id, window, score, found_by)
 
 
 def mark_both(connection: psycopg.Connection, warning: SavedWarning) -> SavedWarning:

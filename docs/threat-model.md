@@ -122,7 +122,9 @@ as plain text. It also sees when each user ID is active and how much data it mov
 can expose files and keys.
 
 **Large attacks on availability.** Rate limits stop simple floods only. They are
-kept in memory and reset when the backend restarts.
+kept in memory and reset when the backend restarts. nginx takes at most 16 chunks at once, so many large
+requests cannot use up its memory. But somebody who holds all 16 places, even without a login, blocks
+uploads and downloads for everybody else.
 
 **Blocking open sign-up.** Somebody can use up the limit on new or waiting accounts. Nobody
 else can then sign up without an invite for up to an hour. They can also use up the total

@@ -1,0 +1,144 @@
+{
+  "about": "Tests behind two limits of the app: how many chunks nginx takes at once, and how large a file may be. Same laptop as performance.json. All in separate copies of the app.",
+  "date": "2026-12-28",
+  "chunks_at_once": {
+    "40 connections without a login, each holding an unfinished chunk": [
+      {
+        "limit": "none, as before (empty key)",
+        "nginx_memory_limit_mib": 64,
+        "result": "nginx stopped"
+      },
+      {
+        "limit": "none, as before (empty key)",
+        "nginx_memory_limit_mib": 128,
+        "result": "all 40 accepted, memory full"
+      },
+      {
+        "limit": 6,
+        "nginx_memory_limit_mib": 64,
+        "accepted": 6,
+        "refused": 34,
+        "nginx_peak_mib": 37
+      },
+      {
+        "limit": 10,
+        "nginx_memory_limit_mib": 64,
+        "accepted": 10,
+        "refused": 30,
+        "nginx_peak_mib": 53
+      },
+      {
+        "limit": 16,
+        "nginx_memory_limit_mib": 128,
+        "accepted": 16,
+        "refused": 24,
+        "nginx_peak_mib": 76
+      }
+    ],
+    "10 users with 10 MiB each at the same time, 5 rounds": [
+      {
+        "limit": "none, as before (empty key)",
+        "nginx_memory_limit_mib": 64,
+        "transfers": 50,
+        "failed": 0,
+        "chunks_refused": 0,
+        "nginx_peak_mib": 64,
+        "nginx_workers_killed": 1,
+        "backend_peak_mib": 168
+      },
+      {
+        "limit": 6,
+        "nginx_memory_limit_mib": 64,
+        "transfers": 50,
+        "failed": 5,
+        "chunks_refused": 48,
+        "nginx_peak_mib": 44,
+        "nginx_workers_killed": 0,
+        "backend_peak_mib": 161
+      },
+      {
+        "limit": 8,
+        "nginx_memory_limit_mib": 64,
+        "transfers": 50,
+        "failed": 3,
+        "chunks_refused": 38,
+        "nginx_peak_mib": 54,
+        "nginx_workers_killed": 0,
+        "backend_peak_mib": 168
+      },
+      {
+        "limit": 10,
+        "nginx_memory_limit_mib": 64,
+        "transfers": 50,
+        "failed": 0,
+        "chunks_refused": 0,
+        "nginx_peak_mib": 58,
+        "nginx_workers_killed": 0,
+        "backend_peak_mib": 168
+      },
+      {
+        "limit": 16,
+        "nginx_memory_limit_mib": 128,
+        "transfers": 50,
+        "failed": 0,
+        "chunks_refused": 0,
+        "nginx_peak_mib": 59,
+        "nginx_workers_killed": 0,
+        "backend_peak_mib": 168
+      }
+    ]
+  },
+  "saving_a_large_file_to_the_disk": {
+    "note": "Browsers without a window and without a test tool. The app's own code downloaded and unlocked the file, and a small page saved it with the same steps as the app. In every run that failed, nothing was saved. Free memory on Windows was between 0.7 and 1.8 GiB.",
+    "browsers": {
+      "Edge": "159, Windows",
+      "Chrome": "159, Windows",
+      "Chromium": "161, in a container"
+    },
+    "without the check for a lost file": {
+      "Edge, 512 MiB": {
+        "runs": 20,
+        "saved_with_the_same_size": 16
+      },
+      "Edge, 448 MiB": {
+        "runs": 14,
+        "saved_with_the_same_size": 14
+      },
+      "Edge, 400 MiB": {
+        "runs": 14,
+        "saved_with_the_same_size": 14
+      },
+      "Chrome, 512 MiB": {
+        "runs": 10,
+        "saved_with_the_same_size": 10
+      },
+      "Chromium, 512 MiB": {
+        "runs": 16,
+        "saved_with_the_same_size": 16
+      }
+    },
+    "with the check": {
+      "Edge, 512 MiB": {
+        "runs": 5,
+        "saved_with_the_same_size": 4,
+        "failed_run": "the app noticed it and reported an error"
+      },
+      "Edge, 400 MiB": {
+        "runs": 10,
+        "saved_with_the_same_size": 10
+      }
+    },
+    "real page, controlled by a test tool, content compared": {
+      "Edge, 512 MiB": {
+        "runs": 7,
+        "saved": 6,
+        "failed_run": "the page crashed during the download"
+      },
+      "Chromium, 512 MiB": {
+        "runs": 1,
+        "saved": 1
+      },
+      "not counted": "One more run in Edge with a visible window. The window was closed during the upload, without a sign of a crash."
+    }
+  }
+}

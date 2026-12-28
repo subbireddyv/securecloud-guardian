@@ -102,7 +102,8 @@ All encryption is AES-256-GCM with a 128-bit tag.
 ### Chunks
 
 - The file is cut into 4 MiB chunks. The last one may be shorter. An empty file
-  has one empty chunk. The limit is 512 MiB, which is 128 chunks.
+  has one empty chunk. The limit for uploads is 400 MiB, which is 100
+  chunks. Stored files of up to 512 MiB, from before this limit, can still be opened.
 - Nonce, 12 bytes: 4 zero bytes, then the chunk number as a big-endian 64-bit
   integer, starting at 0.
 - Additional data: `scg/v1/chunk` || file ID || chunk number || total chunks.
@@ -341,6 +342,11 @@ with different content is refused.
 Every chunk must have the exact size that follows from the file size. nginx accepts
 4 MiB plus the tag on the chunk route only, and 32 KiB on every other route.
 
+nginx collects each chunk in memory, also from somebody who is not logged in. So it takes at most 16
+chunks at once, uploads and downloads together, and answers 503 to the others. The website sends a
+refused chunk again after 0.5 and 1.5 seconds. The limit counts all users together, because with
+Docker Desktop they all have the same address.
+
 The owner can cancel an upload that is not finished. The browser also does this after an
 error. The space is free at once, and the pieces are deleted. An upload that is not
 finished in time is removed in the same way.
@@ -355,6 +361,27 @@ finished in time is removed in the same way.
    bytes it received. It never trusts the server's value alone.
 4. It offers the file only if every chunk passes, the size matches the details, and
    its own hash equals the one that opened the wrapped key.
+5. It reads the whole unlocked file once more before saving it. If that fails, nothing is saved, and
+   the page tells the user to download the file again.
+
+### Large files
+
+The unlocked file is in the browser's own storage until it is saved. Edge on Windows sometimes loses a
+very large one. The saving then failed without any message. Step 5 notices this. Tested without a test tool:
+
+| Browser | Size | Saved |
+|---|---|---|
+| Edge 159, Windows | 512 MiB | 16 of 20 |
+| Edge 159, Windows | 512 MiB, with step 5 | 4 of 5, and the app reported the lost one |
+| Edge 159, Windows | 448 MiB | 14 of 14 |
+| Edge 159, Windows | 400 MiB | 24 of 24, 10 of them with step 5 |
+| Chrome 159, Windows | 512 MiB | 10 of 10 |
+| Chromium 161, in a container | 512 MiB | 16 of 16 |
+
+So uploads are limited to 400 MiB. This makes a loss unlikely, but these few runs do not prove that it never
+happens. Why Edge loses the file is not known. In one more test, controlled by a test tool, the page in Edge
+crashed while it downloaded 512 MiB. The computer had little free memory at that time, and three
+repeats worked. All runs are in [limits.json](../results/limits.json).
 
 ## Sharing
 

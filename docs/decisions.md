@@ -91,6 +91,25 @@ With several uploads and downloads at once, the backend needed more than its lim
 256 MiB. Streaming fixed that. The backend image also sets `MALLOC_MMAP_THRESHOLD_`, so
 that Linux gets the memory of large buffers back at once.
 
+## At most 16 chunks at once
+
+nginx collects each chunk of 4 MiB in memory. The first limit of 6 never worked: its key was the server name, which
+is empty here, and nginx does not count empty keys. In a test, 40 connections without a login stopped nginx.
+
+With a working key, 6 was too low. With 10 users at the same time, 5 of 50 transfers failed, and 3 of 50 with a
+limit of 8. With 10 and with 16 none failed. 16 leaves room for more users, but nginx needs 128 MiB
+instead of 64 MiB for it. In the test with 40 connections it used 76 MiB. The numbers are in
+[limits.json](../results/limits.json).
+
+Somebody who holds all 16 places can still block transfers for the others. A limit for each user would need
+the login, which nginx does not know.
+
+## Files of up to 400 MiB
+
+Edge on Windows lost some unlocked files of 512 MiB, but none of 400 MiB ([test](design.md#large-files)). Collecting the
+file on the disk could allow larger files. It needs more code, and the unlocked content would stay
+on the disk until it is removed.
+
 ## Port 8090
 
 Port 8080 is often used by other local projects.
@@ -173,5 +192,5 @@ rebuild files from all 10 choices of three pieces. The real website does not con
 ## GitHub Actions run on Linux with the same containers
 
 `scripts/check.ps1` needs Windows. The workflows start the same Compose files with plain commands, but
-leave out the 512 MiB file, the steps with stopped nodes and the final activity test, because they are
+leave out the 400 MiB file, the steps with stopped nodes and the final activity test, because they are
 slow or need much memory. The script on Windows stays the complete check.

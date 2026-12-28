@@ -77,7 +77,7 @@ test("ten uploads and then ten downloads at once @load", async () => {
   expect(failed).toBe(0);
 });
 
-test("a file of 512 MiB @large", async () => {
+test("a file of 400 MiB @large", async () => {
   test.setTimeout(600_000);
   const result = await page.evaluate(async () => {
     const { session } = window as unknown as TestPage;
@@ -86,7 +86,7 @@ test("a file of 512 MiB @large", async () => {
       new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer())).join();
     const parts: Blob[] = [];
     const hashes: string[] = [];
-    for (let i = 0; i < 128; i += 1) {
+    for (let i = 0; i < 100; i += 1) {
       const bytes = new Uint8Array(part);
       for (let offset = 0; offset < part; offset += 65536) {
         crypto.getRandomValues(bytes.subarray(offset, offset + 65536));
@@ -98,13 +98,13 @@ test("a file of 512 MiB @large", async () => {
     const file = (await session.listFiles()).find((listed) => listed.id === id);
     if (!file) throw new Error("The file was not listed");
     const { content } = await session.download(file);
-    let same = content.size === 128 * part;
-    for (let i = 0; i < 128; i += 1) {
+    let same = content.size === 100 * part;
+    for (let i = 0; i < 100; i += 1) {
       same &&= (await hash(content.slice(i * part, (i + 1) * part))) === hashes[i];
     }
     await session.deleteFile(id);
     return { size: content.size, same };
   });
-  expect(result).toEqual({ size: 512 * 1024 * 1024, same: true });
+  expect(result).toEqual({ size: 400 * 1024 * 1024, same: true });
   writeFileSync("/state/browser-peak", readFileSync("/sys/fs/cgroup/memory.peak"));
 });

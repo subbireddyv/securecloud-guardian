@@ -5,7 +5,7 @@ import {
   encryptChunk,
   encryptDetails,
   hashFile,
-  MAX_FILE_SIZE,
+  MAX_UPLOAD_SIZE,
 } from "./fileFormat";
 import type { FileAccess } from "./fileKey";
 import { deriveAesKey } from "./keys";
@@ -41,7 +41,7 @@ export class FileEncryptor {
   }
 
   static async create(file: Blob, name: string, fileId: string): Promise<FileEncryptor> {
-    if (file.size > MAX_FILE_SIZE) throw new RangeError("The file is larger than 512 MiB");
+    if (file.size > MAX_UPLOAD_SIZE) throw new RangeError("The file is larger than 400 MiB");
     const fileKey = randomBytes(32);
     const contentKey = await deriveAesKey(fileKey, "file-content", fileId);
     const detailsKey = await deriveAesKey(fileKey, "file-details", fileId);

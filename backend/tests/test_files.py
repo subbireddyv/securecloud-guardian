@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -152,9 +152,58 @@ async def test_chunk_numbers_outside_the_file(sender: Person) -> None:
         assert reply.status_code == status
 
 
-@pytest.mark.parametrize("size", [-1, 512 * 1024 * 1024 + 1, "10", 1.5, None])
+@pytest.mark.parametrize("size", [-1, 400 * 1024 * 1024 + 1, "10", 1.5, None])
 async def test_file_sizes_that_are_not_allowed(sender: Person, size: object) -> None:
     assert (await sender.client.post("/api/uploads", json={"size": size})).status_code == 422
+
+
+async def test_the_largest_file_that_is_allowed(sender: Person) -> None:
+    reply = await sender.client.post("/api/uploads", json={"size": 400 * 1024 * 1024})
+    assert reply.status_code == 201
+
+
+async def test_a_larger_file_from_before_the_limit_can_still_be_read(
+    services: Services, sender: Person
+) -> None:
+    ids = {"file": uuid4(), "upload": uuid4(), "owner": sender.id}
+    size = 512 * 1024 * 1024
+    async with services.engine.begin() as connection:
+        await connection.execute(
+            text("""
+                INSERT INTO files (id, owner_id, size, stored_size, chunks)
+                VALUES (:file, :owner, :size, :size, 128)
+            """),
+            {**ids, "size": size},
+        )
+        await connection.execute(
+            text("""
+                INSERT INTO uploads (id, file_id, expires_at)
+                VALUES (:upload, :file, now() + interval '1 hour')
+            """),
+            ids,
+        )
+    last = os.urandom(CHUNK_BYTES + 16)
+    reply = await sender.client.put(f"/api/uploads/{ids['upload']}/chunks/127", content=last)
+    assert reply.status_code == 200
+    async with services.engine.begin() as connection:
+        await connection.execute(
+            text("""
+                UPDATE files SET state = 'ready', encrypted_details = :bytes, file_hash = :bytes
+                WHERE id = :file
+            """),
+            {**ids, "bytes": os.urandom(32)},
+        )
+        await connection.execute(
+            text("""
+                INSERT INTO file_keys (file_id, sender_id, receiver_id, wrapped_key)
+                VALUES (:file, :owner, :owner, :key)
+            """),
+            {**ids, "key": os.urandom(113)},
+        )
+    [entry] = (await sender.client.get("/api/files")).json()
+    assert entry["size"] == size
+    path = f"/api/files/{ids['file']}/chunks/127"
+    assert (await sender.client.get(path)).content == last
 
 
 async def set_space_limit(services: Services, person: Person, limit: int) -> None:

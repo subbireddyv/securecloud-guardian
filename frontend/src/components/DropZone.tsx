@@ -55,7 +55,7 @@ export function DropZone({ blocked, onFiles }: DropZoneProps) {
         <UploadIcon />
       </span>
       <strong>{blocked ? "Uploads are paused" : over ? "Let go to upload" : "Drop files here"}</strong>
-      <p>{blocked ?? problem ?? "Locked before they leave your browser. Up to 512 MB each."}</p>
+      <p>{blocked ?? problem ?? "Locked before they leave your browser. Up to 400 MB each."}</p>
     </div>
   );
 }

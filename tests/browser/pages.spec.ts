@@ -276,7 +276,7 @@ test("a large file needs a confirmation, and one over the limit is refused", asy
   await expect(page.getByRole("region", { name: "Uploads" })).toContainText("No upload is running");
 
   await page.evaluate(() => {
-    Object.defineProperty(File.prototype, "size", { value: 512 * 1024 * 1024 + 1 });
+    Object.defineProperty(File.prototype, "size", { value: 400 * 1024 * 1024 + 1 });
   });
   await choose(page, "too-large.bin");
   await dialog.getByRole("button", { name: "Upload anyway" }).click();

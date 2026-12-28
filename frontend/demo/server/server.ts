@@ -5,7 +5,7 @@
  */
 import { fromBase64Url, toBase64Url } from "../../src/api/encoding";
 import { isEqual, randomBytes, sha256, type Bytes } from "../../src/crypto/bytes";
-import { CHUNK_SIZE, chunkCount, hashFile, MAX_FILE_SIZE } from "../../src/crypto/fileFormat";
+import { CHUNK_SIZE, chunkCount, hashFile, MAX_UPLOAD_SIZE } from "../../src/crypto/fileFormat";
 import { NODES, NODES_TO_READ, NODES_TO_SAVE } from "../../src/nodes";
 import { NotEnoughPiecesError, type Splitter } from "../pieces";
 import { Database, makeNodes, type LogEntry, type StoredFile, type User } from "./state";
@@ -323,7 +323,7 @@ export class DemoServer {
   }
 
   #startUpload(size: number, owner: User): Reply {
-    if (!Number.isInteger(size) || size < 0 || size > MAX_FILE_SIZE) throw new Refusal(422, "bad_request");
+    if (!Number.isInteger(size) || size < 0 || size > MAX_UPLOAD_SIZE) throw new Refusal(422, "bad_request");
     const file: StoredFile = {
       id: crypto.randomUUID(),
       ownerId: owner.id,

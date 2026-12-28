@@ -38,7 +38,7 @@ try {
     Invoke-Step { Invoke-Compose up -d --wait @app }
 
     Invoke-Speed "setup"
-    foreach ($mib in 1, 10, 100, 512) { Invoke-Speed "sizes" $mib }
+    foreach ($mib in 1, 10, 100, 400) { Invoke-Speed "sizes" $mib }
     foreach ($users in 1, 5, 10) { Invoke-Speed "users" $users }
 
     Invoke-Speed "keep"

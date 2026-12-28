@@ -7,6 +7,8 @@ import { IntegrityError } from "./errors";
 import { aesDecrypt, aesEncrypt, labelled } from "./keys";
 
 export const CHUNK_SIZE = 4 * 1024 * 1024;
+export const MAX_UPLOAD_SIZE = 400 * 1024 * 1024;
+/** Files from before the upload limit was lowered can still be opened. */
 export const MAX_FILE_SIZE = 512 * 1024 * 1024;
 const DETAILS_BLOCK = 256;
 const DETAILS_NONCE = new Uint8Array(12);

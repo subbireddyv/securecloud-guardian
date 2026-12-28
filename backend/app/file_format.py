@@ -6,6 +6,8 @@ from uuid import UUID
 
 CHUNK_BYTES = 4 * 1024 * 1024
 TAG_BYTES = 16
+MAX_UPLOAD_BYTES = 400 * 1024 * 1024
+# Files from before the upload limit was lowered can still be read.
 MAX_FILE_BYTES = 512 * 1024 * 1024
 DETAILS_BLOCK = 256
 MAX_DETAILS_BYTES = 4096 + TAG_BYTES

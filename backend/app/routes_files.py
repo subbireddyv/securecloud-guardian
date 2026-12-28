@@ -20,6 +20,7 @@ from app.file_format import (
     DETAILS_BLOCK,
     MAX_DETAILS_BYTES,
     MAX_FILE_BYTES,
+    MAX_UPLOAD_BYTES,
     TAG_BYTES,
     chunk_count,
     encrypted_chunk_size,
@@ -36,7 +37,7 @@ ChunkNumber = Annotated[int, Path(ge=0, lt=MAX_FILE_BYTES // CHUNK_BYTES)]
 
 
 class UploadRequest(Message):
-    size: Annotated[int, Field(ge=0, le=MAX_FILE_BYTES, strict=True)]
+    size: Annotated[int, Field(ge=0, le=MAX_UPLOAD_BYTES, strict=True)]
 
 
 class UploadStarted(Message):

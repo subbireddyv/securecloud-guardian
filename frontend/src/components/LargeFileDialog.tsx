@@ -15,7 +15,7 @@ export function LargeFileDialog({ action, onConfirm, onCancel }: LargeFileDialog
       onCancel={onCancel}
     >
       <p>
-        Your browser locks and unlocks files in its own memory. For a file of 512 MB it may need
+        Your browser locks and unlocks files in its own memory. For a file of 400 MB it may need
         about 2 GB. Close other tabs first, or this page may stop working.
       </p>
     </Dialog>

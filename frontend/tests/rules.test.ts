@@ -84,7 +84,7 @@ test.each([
   [1, "1 byte"],
   [1536, "1.5 KB"],
   [1024 * 1024 - 1, "1.0 MB"],
-  [512 * 1024 * 1024, "512 MB"],
+  [400 * 1024 * 1024, "400 MB"],
 ])("%i is written as %s", (bytes, text) => {
   expect(formatSize(bytes)).toBe(text);
 });

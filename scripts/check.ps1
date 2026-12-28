@@ -69,7 +69,7 @@ try {
     Invoke-Setup { Invoke-Compose up -d --wait @app }
 
     Invoke-BrowserTest "browser: ten uploads and downloads at once" "load"
-    Invoke-BrowserTest "browser: 512 MiB file" "large"
+    Invoke-BrowserTest "browser: 400 MiB file" "large"
 
     # Not directly after the full flow, which uses up the login limit of that minute.
     Invoke-BrowserTest "browser: some days of activity" "history"
@@ -96,10 +96,10 @@ try {
     $memory
     if ($SaveMemory) {
         New-Item -ItemType Directory -Force results | Out-Null
-        @("Peak memory of each container after the tests, including one 512 MiB upload and download,",
-          "and five smaller uploads and downloads at the same time.",
+        @("Peak memory of each container after the tests, including one 400 MiB upload and download,",
+          "and ten smaller uploads and downloads at the same time.",
           "It includes the file cache, which Linux gives back when a program needs memory.",
-          "Date: $(Get-Date -Format yyyy-MM-dd)", "") + $memory | Out-File results\memory-512-mib.txt -Encoding ascii
+          "Date: $(Get-Date -Format yyyy-MM-dd)", "") + $memory | Out-File results\memory-400-mib.txt -Encoding ascii
     }
 
     # cmd passes bytes through unchanged. A PowerShell pipe could change their encoding.

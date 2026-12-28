@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { Session, UploadProgress } from "./api";
-import { MAX_FILE_SIZE } from "./crypto/fileFormat";
+import { MAX_UPLOAD_SIZE } from "./crypto/fileFormat";
 import { useLeaveWarning } from "./leaving";
 
 export interface Upload {
@@ -70,8 +70,8 @@ export function useUploads(
       lastId.current += 1;
       const id = lastId.current;
       const item = { id, name: file.name, size: file.size };
-      if (file.size > MAX_FILE_SIZE) {
-        const problem = "This file is too large. The limit is 512 MB for each file.";
+      if (file.size > MAX_UPLOAD_SIZE) {
+        const problem = "This file is too large. The limit is 400 MB for each file.";
         setUploads((all) => [...all, { ...item, state: "failed", problem }]);
         continue;
       }

@@ -40,7 +40,7 @@ jobs:
       - run: docker compose -f compose.demo.yaml up -d --build --wait demo
       - run: docker compose -f compose.demo.yaml run --rm --build --no-deps demo-check
 
-  # scripts/check.ps1 also tests a 512 MiB file, stopped nodes, the repair and the warnings.
+  # scripts/check.ps1 also tests a 400 MiB file, stopped nodes, the repair and the warnings.
   app:
     name: whole app
     runs-on: ubuntu-24.04

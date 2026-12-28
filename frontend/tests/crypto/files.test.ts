@@ -10,6 +10,7 @@ import {
   encryptDetails,
   hashFile,
   MAX_FILE_SIZE,
+  MAX_UPLOAD_SIZE,
 } from "../../src/crypto/fileFormat";
 import type { FileAccess } from "../../src/crypto/fileKey";
 import { deriveAesKey } from "../../src/crypto/keys";
@@ -49,8 +50,8 @@ describe("file sizes", () => {
     expect(isEqual(new Uint8Array(await result.content.arrayBuffer()), content)).toBe(true);
   });
 
-  test("a file over 512 MiB is refused", async () => {
-    const tooLarge = { size: MAX_FILE_SIZE + 1, type: "" } as Blob;
+  test("a file over 400 MiB is refused", async () => {
+    const tooLarge = { size: MAX_UPLOAD_SIZE + 1, type: "" } as Blob;
     await expect(FileEncryptor.create(tooLarge, "big", FILE_ID)).rejects.toThrow(RangeError);
   });
 });
@@ -180,6 +181,14 @@ test.each([
   const key = await deriveAesKey(access.fileKey, "file-details", FILE_ID);
   const encrypted = await encryptDetails(key, FILE_ID, details);
   await expect(FileDecryptor.create(access, encrypted)).rejects.toThrow("not valid");
+});
+
+test("a file of 512 MiB from before the upload limit was lowered can be opened", async () => {
+  const { access } = await encryptFile(sampleBytes(1));
+  const key = await deriveAesKey(access.fileKey, "file-details", FILE_ID);
+  const details = { name: "old", type: "", size: MAX_FILE_SIZE, chunks: 128 };
+  const encrypted = await encryptDetails(key, FILE_ID, details);
+  await expect(FileDecryptor.create(access, encrypted)).resolves.toBeDefined();
 });
 
 describe("encrypting", () => {

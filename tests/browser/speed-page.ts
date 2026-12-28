@@ -24,7 +24,7 @@ async function digestOf(blob: Blob): Promise<string> {
   return sha256(new TextEncoder().encode(hashes));
 }
 
-/** A file on disk, like one that a user chooses. Chromium cannot read 512 MiB made in memory. */
+/** A file on disk, like one that a user chooses. Chromium cannot read a very large one made in memory. */
 async function randomFileOnDisk(mib: number): Promise<Blob> {
   const folder = await navigator.storage.getDirectory();
   const handle = await folder.getFileHandle("speed.bin", { create: true });

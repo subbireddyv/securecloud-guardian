@@ -1,3 +1,7 @@
+import { useEffect, useState } from "react";
+
+import type { HealthState } from "./nodes";
+
 export type ServiceState = "up" | "down";
 
 export interface Health {
@@ -18,4 +22,35 @@ export async function fetchHealth(signal: AbortSignal): Promise<Health> {
     throw new Error("The reply is not a health report");
   }
   return body as Health;
+}
+
+const REFRESH_MS = 10_000;
+
+/** Checks again every 10 seconds. The time is that of the last answer. */
+export function useHealth(): { health: HealthState; checkedAt: Date | undefined } {
+  const [health, setHealth] = useState<HealthState>("loading");
+  const [checkedAt, setCheckedAt] = useState<Date>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const refresh = () => {
+      fetchHealth(controller.signal).then(
+        (report) => {
+          setHealth(report);
+          setCheckedAt(new Date());
+        },
+        () => {
+          if (!controller.signal.aborted) setHealth("unreachable");
+        },
+      );
+    };
+    refresh();
+    const timer = setInterval(refresh, REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, []);
+
+  return { health, checkedAt };
 }

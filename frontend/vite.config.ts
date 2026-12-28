@@ -11,7 +11,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "pages", include: ["tests/*.test.tsx"], environment: "jsdom" },
+        test: { name: "page rules", include: ["tests/*.test.ts"], environment: "node" },
       },
       {
         extends: true,

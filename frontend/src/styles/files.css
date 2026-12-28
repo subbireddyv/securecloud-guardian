@@ -1,0 +1,256 @@
+.files-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+  gap: 2rem clamp(2rem, 6vw, 6rem);
+}
+
+.files-title .lead {
+  margin-top: 0.75rem;
+}
+
+.drop-zone {
+  display: flex;
+  align-items: center;
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: #0f35a0;
+  border: 3px dashed #b9caff;
+  border-radius: 10px;
+}
+
+.drop-zone.is-over {
+  background: var(--navy);
+  border-color: var(--yellow);
+  border-style: solid;
+}
+
+.drop-picture {
+  flex: none;
+  width: clamp(5rem, 10vw, 8rem);
+  overflow: visible;
+}
+
+.drop-page {
+  transform: rotate(-6deg);
+  transform-origin: 50px 65px;
+  transition: transform 0.3s;
+}
+
+.is-over .drop-page {
+  transform: translateY(10px) scale(1.08);
+}
+
+.drop-title {
+  margin-bottom: 0.75rem;
+  font-family: var(--heading);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 750;
+  line-height: 1.05;
+}
+
+.drop-note {
+  margin-top: 0.75rem;
+}
+
+.files-section {
+  display: grid;
+  gap: clamp(2.5rem, 5vw, 4rem);
+  padding-top: 2.5rem;
+}
+
+.files-section h2 {
+  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+}
+
+.files-health {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 2rem clamp(2rem, 6vw, 6rem);
+}
+
+.files-health.is-warning {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: var(--surface);
+  border: 3px solid var(--yellow);
+  border-radius: 8px;
+}
+
+.files-health h2 {
+  margin-bottom: 0.5rem;
+}
+
+.files-health .node-piece {
+  max-width: 4.5rem;
+}
+
+.upload-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem clamp(1.5rem, 5vw, 4rem);
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  background: var(--surface);
+  border-radius: 8px;
+}
+
+.upload-facts h2 {
+  margin-bottom: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.stages {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0 1rem;
+}
+
+.stage-name {
+  font-family: var(--heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.stage-text {
+  grid-column: 2;
+  color: var(--quiet);
+}
+
+.upload-list {
+  grid-column: 1 / -1;
+}
+
+.upload-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.upload-name {
+  overflow-wrap: anywhere;
+}
+
+.upload-list .is-failed .upload-state {
+  color: var(--bad);
+}
+
+.upload-panel > .button {
+  justify-self: start;
+}
+
+.empty {
+  margin-top: 1rem;
+  font-size: 1.25rem;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+/* The cut corner of the page. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0 1.25rem 1.25rem;
+  background: var(--surface);
+  border-radius: 8px;
+  clip-path: polygon(0 0, calc(100% - 2.25rem) 0, 100% 2.25rem, 100% 100%, 0 100%);
+}
+
+.card-picture {
+  position: relative;
+  margin: 0 -1.25rem 0.5rem;
+  padding: 1.25rem;
+  background: var(--tint);
+}
+
+.card-picture .split-file {
+  display: block;
+  width: 100%;
+  height: 9.5rem;
+}
+
+.card:hover .is-spread .strip {
+  transform: none;
+}
+
+.type {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 1.25rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--navy);
+  border-radius: 4px;
+}
+
+.card h3 {
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.hidden-character {
+  margin: 0 0.125rem;
+  padding: 0 0.25rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.75em;
+  color: var(--navy);
+  background: var(--yellow);
+  border-radius: 3px;
+}
+
+.safety {
+  font-weight: 600;
+}
+
+.safety.is-bad {
+  color: var(--bad);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.card-actions .button {
+  padding-inline: 1rem;
+}
+
+@media (max-width: 36rem) {
+  .card-picture .split-file {
+    height: 6.5rem;
+  }
+}
+
+@media (max-width: 60rem) {
+  .files-band,
+  .files-health,
+  .upload-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .upload-picture {
+    max-width: 18rem;
+    justify-self: center;
+  }
+}

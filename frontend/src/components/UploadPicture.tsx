@@ -1,67 +1,54 @@
-import { useId } from "react";
+import { NODES, nodeName, nodeState } from "../nodes";
+import type { Upload } from "../uploads";
+import { BeamField, type BeamLine } from "./BeamField";
+import { PadlockIcon, PageIcon } from "./pictures";
 
-import type { UploadProgress } from "../api";
-import { NODES } from "../nodes";
-import { LockedPage, OpenPage, PAGE, STRIPS } from "./SplitFile";
+interface UploadPictureProps {
+  upload: Upload | undefined;
+  up: string[] | undefined;
+}
 
 /**
- * Every part of this picture is a real count: how much of the page is locked, whether the
- * server has split a part, and how many pieces each node has confirmed.
+ * Every beam and bar follows the real upload. A beam moves to the lock while this browser
+ * encrypts a part, and to the nodes while that part is on its way. A bar grows when its node
+ * has confirmed a piece.
  */
-export function UploadPicture({ progress }: { progress: UploadProgress | undefined }) {
-  const id = useId();
-  const share = (count: number) => (progress ? (130 * count) / progress.chunks : 0);
+export function UploadPicture({ upload, up }: UploadPictureProps) {
+  const { chunks = 0, locked = 0, stored = 0, piecesOn = {} } = upload?.progress ?? {};
+  const working = upload?.state === "working";
+  const sending = working && locked > stored;
+  const nodes = NODES.map((node) => {
+    const pieces = piecesOn[node] ?? 0;
+    const isDown = nodeState(node, up) === "down" || pieces < stored;
+    return { node, pieces, isDown };
+  });
+  const lines: BeamLine[] = [
+    { from: "file", to: "lock", state: working && !sending && (locked < chunks || !chunks) ? "moving" : "still" },
+    ...nodes.map(({ node, isDown }): BeamLine => ({
+      from: "lock",
+      to: node,
+      state: isDown ? "broken" : sending ? "moving" : "still",
+    })),
+  ];
   return (
-    <svg className="upload-picture" viewBox="0 0 300 300" aria-hidden="true">
-      <defs>
-        {STRIPS.map((points, strip) => (
-          <clipPath key={points} id={`${id}-${String(strip)}`}>
-            <polygon points={points} />
-          </clipPath>
+    <BeamField lines={lines} className={`upload-picture ${upload ? "" : "is-idle"}`} aria-hidden="true">
+      <div className="upload-file" data-point="file">
+        <PageIcon />
+      </div>
+      <div className="upload-lock" data-point="lock">
+        <PadlockIcon />
+      </div>
+      <ul>
+        {nodes.map(({ node, pieces, isDown }) => (
+          <li key={node} className={isDown ? "is-down" : ""}>
+            <progress data-point={node} max={chunks || 1} value={pieces} />
+            <span>
+              {nodeName(node)}
+              {isDown && (pieces < stored ? ", missed" : ", down")}
+            </span>
+          </li>
         ))}
-        <clipPath id={`${id}-locked`}>
-          <rect className="grows" x="0" y="0" width="100" height={share(progress?.locked ?? 0)} />
-        </clipPath>
-        <clipPath id={`${id}-open`}>
-          <rect
-            className="grows"
-            x="0"
-            y={share(progress?.locked ?? 0)}
-            width="100"
-            height={130 - share(progress?.locked ?? 0)}
-          />
-        </clipPath>
-      </defs>
-      <g transform="translate(92 8) scale(1.16)" className={progress?.stored ? "is-spread" : ""}>
-        {STRIPS.map((points, strip) => (
-          <g key={points} className={`strip strip-${String(strip + 1)}`}>
-            <g clipPath={`url(#${id}-${String(strip)})`}>
-              <g clipPath={`url(#${id}-open)`}>
-                <OpenPage />
-              </g>
-              <g clipPath={`url(#${id}-locked)`}>
-                <LockedPage />
-              </g>
-            </g>
-            <polygon className="strip-edge" points={points} />
-          </g>
-        ))}
-      </g>
-      {NODES.map((node, position) => {
-        const height = share(progress?.piecesOn[node] ?? 0);
-        return (
-          <g key={node} transform={`translate(${String(8 + position * 60)} 208) scale(.44)`}>
-            <polygon className="story-outline" points={PAGE} />
-            <g clipPath={`url(#${id}-${String(position)})`}>
-              <rect className="node-fill grows" y={130 - height} width="100" height={height} />
-            </g>
-            <polygon className="node-strip" points={STRIPS[position]} />
-            <text className="upload-node" x="50" y="178">
-              {position + 1}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+      </ul>
+    </BeamField>
   );
 }

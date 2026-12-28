@@ -1,47 +1,61 @@
 import { plainName } from "../fileName";
 import { formatSize } from "../format";
-import { NODES, nameList } from "../nodes";
+import { nameList, NODES } from "../nodes";
 import type { Upload } from "../uploads";
 import { FileName } from "./FileName";
 import { CheckIcon, WarningIcon } from "./icons";
 import { UploadPicture } from "./UploadPicture";
 
-function Stage({ name, done, total, text }: { name: string; done: number; total: number; text: string }) {
-  const complete = total > 0 && done === total;
+function Facts({ upload }: { upload: Upload }) {
+  if (!upload.progress) return null;
+  const { chunks, locked, stored, piecesOn } = upload.progress;
+  const pieces = Object.values(piecesOn).reduce((sum, count) => sum + count, 0);
+  const short = NODES.filter((node) => (piecesOn[node] ?? 0) < stored);
   return (
-    <li className={`stage ${complete ? "is-done" : ""}`}>
-      <span className="stage-name">
-        {name} {complete && <CheckIcon />}
-      </span>
-      <progress max={total || 1} value={done} aria-label={name} />
-      <span className="stage-text">{text}</span>
-    </li>
+    <>
+      <dl className="upload-facts">
+        <div>
+          <dt>Locked in this browser</dt>
+          <dd>
+            {locked} of {chunks} parts
+          </dd>
+        </div>
+        <div>
+          <dt>Split and stored</dt>
+          <dd>
+            {stored} of {chunks} parts
+          </dd>
+        </div>
+        <div>
+          <dt>Confirmed by the nodes</dt>
+          <dd>
+            {pieces} of {chunks * NODES.length} pieces
+          </dd>
+        </div>
+      </dl>
+      {short.length > 0 && (
+        <p className="problem">
+          <WarningIcon /> {nameList(short)} did not store every piece. The other nodes have enough
+          to open the file, and a repair can add what is missing.
+        </p>
+      )}
+    </>
   );
 }
 
-function Stages({ upload }: { upload: Upload }) {
-  const { chunks = 0, locked = 0, stored = 0, piecesOn = {} } = upload.progress ?? {};
-  const pieces = Object.values(piecesOn).reduce((sum, count) => sum + count, 0);
-  const short = NODES.filter((node) => (piecesOn[node] ?? 0) < stored);
-  const parts = (count: number) => (chunks ? `${String(count)} of ${String(chunks)} parts` : "Waiting");
+function UploadState({ upload }: { upload: Upload }) {
+  if (upload.state === "waiting") return `Waiting, ${formatSize(upload.size)}`;
+  if (upload.state === "working") return "Uploading";
+  if (upload.state === "saved") {
+    return (
+      <>
+        <CheckIcon /> Saved
+      </>
+    );
+  }
   return (
     <>
-      <ol className="stages">
-        <Stage name="Lock" done={locked} total={chunks} text={`${parts(locked)}, in this browser`} />
-        <Stage name="Split" done={stored} total={chunks} text={`${parts(stored)}, 5 pieces each`} />
-        <Stage
-          name="Store"
-          done={pieces}
-          total={chunks * NODES.length}
-          text={`${String(pieces)} of ${String(chunks * NODES.length)} pieces confirmed by the nodes`}
-        />
-      </ol>
-      {short.length > 0 && (
-        <p className="problem">
-          <WarningIcon /> {nameList(short)} did not store every piece. The file is safe with the
-          others, and a repair can add what is missing.
-        </p>
-      )}
+      <WarningIcon /> Not saved. {upload.problem}
     </>
   );
 }
@@ -55,54 +69,50 @@ function outcome(uploads: Upload[]): string {
 
 interface UploadPanelProps {
   uploads: Upload[];
+  up: string[] | undefined;
   busy: boolean;
   onClear: () => void;
 }
 
-export function UploadPanel({ uploads, busy, onClear }: UploadPanelProps) {
+export function UploadPanel({ uploads, up, busy, onClear }: UploadPanelProps) {
   const shown =
     uploads.find(({ state }) => state === "working") ??
     uploads.findLast(({ state }) => state === "saved" || state === "failed");
+  const others = uploads.filter((upload) => upload !== shown);
   return (
-    <section className="upload-panel" aria-label="Uploads">
-      {shown && (
-        <>
-          <UploadPicture key={shown.id} progress={shown.progress} />
-          <div className="upload-facts">
-            <h2>
-              <FileName name={shown.name} />
-            </h2>
-            {shown.state === "failed" && !shown.progress ? null : <Stages upload={shown} />}
-          </div>
-        </>
+    <section className="panel upload-panel" aria-label="Uploads">
+      <div className={`upload-title is-${shown?.state ?? "idle"}`}>
+        <h2>{shown ? <FileName name={shown.name} /> : "No upload is running"}</h2>
+        {shown && (
+          <span className="upload-state">
+            <UploadState upload={shown} />
+          </span>
+        )}
+      </div>
+      <UploadPicture upload={shown} up={up} />
+      {shown ? (
+        <Facts upload={shown} />
+      ) : (
+        <p className="quiet">When you upload, this shows each piece arrive at its node.</p>
       )}
-      <ul className="upload-list">
-        {uploads.map((upload) => (
-          <li key={upload.id} className={`is-${upload.state}`}>
-            <span className="upload-name">
-              <FileName name={upload.name} />
-            </span>
-            <span className="upload-state">
-              {upload.state === "waiting" && `Waiting, ${formatSize(upload.size)}`}
-              {upload.state === "working" && "Uploading"}
-              {upload.state === "saved" && (
-                <>
-                  <CheckIcon /> Saved
-                </>
-              )}
-              {upload.state === "failed" && (
-                <>
-                  <WarningIcon /> Not saved. {upload.problem}
-                </>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {others.length > 0 && (
+        <ul className="upload-list">
+          {others.map((upload) => (
+            <li key={upload.id} className={`is-${upload.state}`}>
+              <span className="upload-name">
+                <FileName name={upload.name} />
+              </span>
+              <span className="upload-state">
+                <UploadState upload={upload} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <p role="status" className="visually-hidden">
         {outcome(uploads)}
       </p>
-      {!busy && (
+      {uploads.length > 0 && !busy && (
         <button type="button" className="button is-plain" onClick={onClear}>
           Clear this list
         </button>

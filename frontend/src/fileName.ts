@@ -44,3 +44,9 @@ export function savedName(name: string): string {
 export function realType(name: string): string | undefined {
   return /\.([^.\s]{1,10})$/u.exec(savedName(name))?.[1]?.toUpperCase();
 }
+
+/** Compares with the name as it is shown, so a hidden character can be found by its code. */
+export function nameMatches(name: string, search: string): boolean {
+  const simple = (text: string) => text.normalize("NFC").toLocaleLowerCase();
+  return simple(plainName(name)).includes(simple(search.trim()));
+}

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 
-import { OpenPage } from "./SplitFile";
+import { UploadIcon } from "./icons";
 
 interface DropZoneProps {
   /** Why uploading is not possible now. */
@@ -15,12 +15,11 @@ function droppedFiles(event: DragEvent): { files: File[]; hasFolder: boolean } {
 }
 
 export function DropZone({ blocked, onFiles }: DropZoneProps) {
-  const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [problem, setProblem] = useState<string>();
 
   useEffect(() => {
-    // A file dropped next to the zone would replace the page, and the keys would be lost.
+    // A file dropped next to the zone would replace the page, and the keys would be gone.
     const stop = (event: Event) => {
       event.preventDefault();
     };
@@ -52,35 +51,11 @@ export function DropZone({ blocked, onFiles }: DropZoneProps) {
         if (files.length) onFiles(files);
       }}
     >
-      <svg className="drop-picture" viewBox="-14 -8 128 146" aria-hidden="true">
-        <g className="drop-page">
-          <OpenPage />
-        </g>
-      </svg>
-      <div>
-        <p className="drop-title">{blocked ? "Uploads are paused" : over ? "Let go to upload" : "Drop files here"}</p>
-        <button
-          type="button"
-          className="button is-yellow"
-          disabled={blocked !== undefined}
-          onClick={() => input.current?.click()}
-        >
-          Choose files
-        </button>
-        <p className="drop-note">{blocked ?? problem ?? "Up to 512 MB each. They are locked before they leave this browser."}</p>
-      </div>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        hidden
-        data-testid="file-input"
-        onChange={(event) => {
-          onFiles([...(event.target.files ?? [])]);
-          // Lets the same file be chosen again.
-          event.target.value = "";
-        }}
-      />
+      <span className="drop-icon">
+        <UploadIcon />
+      </span>
+      <strong>{blocked ? "Uploads are paused" : over ? "Let go to upload" : "Drop files here"}</strong>
+      <p>{blocked ?? problem ?? "Locked before they leave your browser. Up to 512 MB each."}</p>
     </div>
   );
 }

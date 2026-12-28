@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 import { logIn, type Session } from "../api";
-import { SplitFile } from "../components/SplitFile";
+import { BorderBeam } from "../components/BorderBeam";
 import { WarningIcon } from "../components/icons";
 import { describeError } from "../messages";
-import type { PieceState } from "../nodes";
-
-const PIECES: PieceState[] = ["ready", "ready", "ready", "ready", "ready"];
 
 interface LoginPageProps {
   notice: string | undefined;
@@ -47,9 +44,11 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
   };
 
   return (
-    <main id="main" className="band login">
-      <div className="login-form">
+    <main id="main" className="login">
+      <div className="login-card">
+        {busy && <BorderBeam />}
         <h1 tabIndex={-1}>Log in to your files</h1>
+        <p className="quiet">Your keys are unlocked in this browser and stay in its memory.</p>
         <form onSubmit={(event) => void submit(event)}>
           <label htmlFor="username">Username</label>
           <input
@@ -96,7 +95,6 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
           </button>
         </form>
       </div>
-      <SplitFile className={`login-picture ${busy ? "is-busy" : ""}`} pieces={PIECES} spread={!busy} />
     </main>
   );
 }

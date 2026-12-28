@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 export type Theme = "light" | "dark";
 
 const KEY = "theme";
-const DARK = "(prefers-color-scheme: dark)";
 
 function storedTheme(): Theme | undefined {
   try {
@@ -14,24 +13,11 @@ function storedTheme(): Theme | undefined {
   }
 }
 
-/** Follows the system until the person chooses. Only that choice is stored. */
+/** Dark until the person chooses. Only that choice is stored. */
 export function useTheme(): [Theme, () => void] {
-  const [chosen, setChosen] = useState(storedTheme);
-  const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK).matches);
+  const [theme, setTheme] = useState(() => storedTheme() ?? "dark");
 
-  useEffect(() => {
-    const query = window.matchMedia(DARK);
-    const update = () => {
-      setSystemDark(query.matches);
-    };
-    query.addEventListener("change", update);
-    return () => {
-      query.removeEventListener("change", update);
-    };
-  }, []);
-
-  const theme = chosen ?? (systemDark ? "dark" : "light");
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset["theme"] = theme;
   }, [theme]);
 
@@ -39,7 +25,7 @@ export function useTheme(): [Theme, () => void] {
     theme,
     () => {
       const next = theme === "dark" ? "light" : "dark";
-      setChosen(next);
+      setTheme(next);
       try {
         localStorage.setItem(KEY, next);
       } catch {

@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ListedFile, Session } from "../api";
 import { Dialog } from "../components/Dialog";
 import { DropZone } from "../components/DropZone";
-import { FileCard } from "../components/FileCard";
 import { FileName } from "../components/FileName";
-import { CheckIcon, WarningIcon } from "../components/icons";
-import { NodeRow } from "../components/NodeRow";
+import { FileTable } from "../components/FileTable";
+import { UploadIcon, WarningIcon } from "../components/icons";
+import { NodeList } from "../components/NodeList";
+import { Stats } from "../components/Stats";
 import { UploadPanel } from "../components/UploadPanel";
-import { savedName } from "../fileName";
-import { formatSize } from "../format";
+import { nameMatches, savedName } from "../fileName";
+import { count } from "../format";
 import { describeError, sessionEnded } from "../messages";
 import {
   fileSafety,
@@ -36,27 +37,21 @@ function saveToDisk(content: Blob, name: string): void {
   }, 60_000);
 }
 
-function count(number: number, what: string): string {
-  return `${String(number)} ${what}${number === 1 ? "" : "s"}`;
-}
-
 function without<T>(all: Record<string, T>, id: string): Record<string, T> {
   return Object.fromEntries(Object.entries(all).filter(([key]) => key !== id));
 }
 
-interface Statement {
-  good: boolean;
+interface Warning {
   title: string;
   text: string;
 }
 
-/** Says if the files are safe, from the node health and the pieces that the server has recorded. */
-function statement(health: HealthState, files: ListedFile[]): Statement | undefined {
+/** What is wrong, and if the files are safe. Uses the node health and the recorded pieces. */
+function findWarning(health: HealthState, files: ListedFile[]): Warning | undefined {
   if (health === "loading") return undefined;
   const up = nodesUp(health);
   if (!up || typeof health === "string") {
     return {
-      good: false,
       title: "The server cannot be reached",
       text: "Your files are not changed by this. The page checks again every 10 seconds.",
     };
@@ -69,33 +64,25 @@ function statement(health: HealthState, files: ListedFile[]): Statement | undefi
     const saving = up.length < NODES_TO_SAVE ? " Uploads wait until 4 nodes are up." : " You can still upload.";
     if (closed) {
       const which = closed === files.length ? "Your files" : `${String(closed)} of your ${count(files.length, "file")}`;
-      return { good: false, title, text: `${which} cannot be opened until more nodes are back.${saving}` };
+      return { title, text: `${which} cannot be opened until more nodes are back.${saving}` };
     }
     const spare = reachable.includes(NODES_TO_READ) ? " No spare piece is left until a node is back." : "";
     const safe = files.length
       ? `Your files are safe. The other nodes have enough pieces to open each one.${spare}`
       : "";
-    return { good: false, title, text: safe + saving };
+    return { title, text: safe + saving };
   }
   if (health.status === "down") {
     return {
-      good: false,
       title: "Part of the server is down",
       text: "All nodes are up, but the app cannot work right now. Your stored pieces are not changed by this.",
     };
   }
   const incomplete = files.filter((file) => file.missingPieces.length).length;
-  if (incomplete) {
-    return {
-      good: false,
-      title: `${count(incomplete, "file")} without all 5 pieces`,
-      text: `${incomplete === 1 ? "It" : "They"} can be opened if 3 pieces are left. The person who runs the server can add the rest with a repair.`,
-    };
-  }
+  if (!incomplete) return undefined;
   return {
-    good: true,
-    title: "All 5 nodes are up",
-    text: files.length ? "Every piece of every file can be reached." : "They are ready for your first file.",
+    title: `${count(incomplete, "file")} without all 5 pieces`,
+    text: `${incomplete === 1 ? "It" : "They"} can be opened if 3 pieces are left. The person who runs the server can add the rest with a repair.`,
   };
 }
 
@@ -108,16 +95,19 @@ interface FilesPageProps {
   hidden: boolean;
   session: Session;
   health: HealthState;
+  checkedAt: Date | undefined;
   onSessionEnded: (message: string) => void;
 }
 
-export function FilesPage({ hidden, session, health, onSessionEnded }: FilesPageProps) {
+export function FilesPage({ hidden, session, health, checkedAt, onSessionEnded }: FilesPageProps) {
   const [files, setFiles] = useState<ListedFile[]>();
   const [listProblem, setListProblem] = useState<string>();
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [downloads, setDownloads] = useState<Record<string, { done: number; total: number }>>({});
   const [question, setQuestion] = useState<Question>();
+  const [search, setSearch] = useState("");
   const listTitle = useRef<HTMLHeadingElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const up = nodesUp(health);
   const upKey = up?.join();
 
@@ -193,7 +183,8 @@ export function FilesPage({ hidden, session, health, onSessionEnded }: FilesPage
     }
   };
 
-  const state = statement(health, files ?? []);
+  const isSender = session.role === "sender";
+  const warning = findWarning(health, files ?? []);
   const blocked = up
     ? up.length < NODES_TO_SAVE
       ? `Uploads need 4 nodes, and ${String(up.length)} are up.`
@@ -201,80 +192,123 @@ export function FilesPage({ hidden, session, health, onSessionEnded }: FilesPage
     : health === "unreachable"
       ? "The server cannot be reached."
       : undefined;
+  // The search stays in this browser. The server cannot read the names anyway.
+  const found = files?.filter(({ opened }) => !search.trim() || (opened && nameMatches(opened.details.name, search)));
 
   return (
-    <main id={hidden ? undefined : "main"} hidden={hidden}>
-      <div className="band files-band">
-        <div className="files-title">
-          <h1 tabIndex={-1}>My files</h1>
-          {files && (
-            <p className="lead">
-              {files.length
-                ? `${count(files.length, "file")}, ${formatSize(files.reduce((sum, { size }) => sum + size, 0))}`
-                : "Nothing here yet"}
-            </p>
-          )}
-        </div>
-        {session.role === "sender" && <DropZone blocked={blocked} onFiles={askBeforeUpload} />}
-      </div>
-
-      <div className="section files-section">
-        {uploads.length > 0 && <UploadPanel uploads={uploads} busy={busy} onClear={clearFinished} />}
-
-        <section className={`files-health ${state?.good === false ? "is-warning" : ""}`} aria-labelledby="health">
-          <div role="status">
-            <h2 id="health">
-              {state && (state.good ? <CheckIcon /> : <WarningIcon />)} {state?.title ?? "Asking the nodes..."}
-            </h2>
-            <p>{state?.text}</p>
-          </div>
-          <NodeRow health={health} />
-        </section>
-
-        {session.role === "admin" ? (
-          <p className="empty">Admin accounts cannot open or store files.</p>
-        ) : (
-          <section aria-labelledby="list">
-            <h2 id="list" ref={listTitle} tabIndex={-1}>
-              Stored files
-            </h2>
-            {listProblem && (
-              <p className="problem" role="alert">
-                <WarningIcon /> {listProblem}{" "}
-                <button type="button" className="button is-plain" onClick={() => void refresh()}>
-                  Try again
+    <main id={hidden ? undefined : "main"} className="files-page">
+      <div className="page-title">
+        <h1 tabIndex={-1}>My files</h1>
+        {session.role !== "admin" && (
+          <div className="page-tools">
+            <label>
+              <span className="visually-hidden">Search files</span>
+              <input
+                type="search"
+                className="search"
+                placeholder="Search files"
+                autoComplete="off"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                }}
+              />
+            </label>
+            {isSender && (
+              <>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={blocked !== undefined}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <UploadIcon /> Upload
                 </button>
-              </p>
-            )}
-            {!files && !listProblem && <p className="empty">Unlocking your file names...</p>}
-            {files?.length === 0 && (
-              <p className="empty">
-                {session.role === "sender"
-                  ? "No files yet. Drop one in the blue area above to lock, split and store it."
-                  : "Nobody has shared a file with you yet."}
-              </p>
-            )}
-            <ul className="cards">
-              {files?.map((file) => (
-                <FileCard
-                  key={file.id}
-                  file={file}
-                  isOwner={file.senderId === session.userId}
-                  up={up}
-                  download={downloads[file.id]}
-                  problem={problems[file.id]}
-                  onDownload={() => {
-                    askBeforeDownload(file);
-                  }}
-                  onDelete={() => {
-                    setQuestion({ kind: "delete", file });
+                <input
+                  ref={fileInput}
+                  type="file"
+                  multiple
+                  hidden
+                  data-testid="file-input"
+                  onChange={(event) => {
+                    askBeforeUpload([...(event.target.files ?? [])]);
+                    // Lets the same file be chosen again.
+                    event.target.value = "";
                   }}
                 />
-              ))}
-            </ul>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div role="status">
+        {warning && (
+          <section className="warning" aria-labelledby="warning">
+            <WarningIcon />
+            <div>
+              <h2 id="warning">{warning.title}</h2>
+              <p>{warning.text}</p>
+            </div>
           </section>
         )}
       </div>
+
+      <Stats session={session} files={files} health={health} />
+
+      {isSender && (
+        <div className="upload-area">
+          <DropZone blocked={blocked} onFiles={askBeforeUpload} />
+          <UploadPanel uploads={uploads} up={up} busy={busy} onClear={clearFinished} />
+        </div>
+      )}
+
+      {session.role === "admin" ? (
+        <p className="panel empty">Admin accounts cannot open or store files.</p>
+      ) : (
+        <section aria-labelledby="list">
+          <h2 id="list" className="visually-hidden" ref={listTitle} tabIndex={-1}>
+            Stored files
+          </h2>
+          {listProblem && (
+            <p className="problem" role="alert">
+              <WarningIcon /> {listProblem}{" "}
+              <button type="button" className="button is-plain" onClick={() => void refresh()}>
+                Try again
+              </button>
+            </p>
+          )}
+          {(files || !listProblem) && (
+            <FileTable
+              files={found}
+              userId={session.userId}
+              up={up}
+              downloads={downloads}
+              problems={problems}
+              onDownload={askBeforeDownload}
+              onDelete={(file) => {
+                setQuestion({ kind: "delete", file });
+              }}
+            />
+          )}
+          <p role="status" className={files && !found?.length ? "panel empty" : ""}>
+            {files?.length === 0
+              ? isSender
+                ? "No files yet. Drop one above to lock, split and store it."
+                : "Nobody has shared a file with you yet."
+              : found?.length === 0 && "No file has that name."}
+          </p>
+        </section>
+      )}
+
+      <section id="nodes" className="panel" aria-labelledby="nodes-title">
+        <h2 id="nodes-title">Storage nodes</h2>
+        <p className="quiet">
+          Opening a file needs 3 nodes. Saving a new one needs 4.
+          {checkedAt && ` Last answer at ${checkedAt.toLocaleTimeString("en-GB")}.`}
+        </p>
+        <NodeList health={health} />
+      </section>
 
       {question && (
         <Dialog

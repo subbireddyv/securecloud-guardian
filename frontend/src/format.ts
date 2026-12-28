@@ -16,3 +16,7 @@ const DATE = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: 
 export function formatDate(iso: string): string {
   return DATE.format(new Date(iso));
 }
+
+export function count(number: number, what: string): string {
+  return `${String(number)} ${what}${number === 1 ? "" : "s"}`;
+}

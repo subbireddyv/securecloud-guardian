@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 import "./styles/base.css";
-import "./styles/picture.css";
+import "./styles/beams.css";
 import "./styles/home.css";
 import "./styles/files.css";
 

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { ApiError } from "../src/api/http";
 import { IntegrityError } from "../src/crypto/errors";
-import { nameParts, plainName, realType, savedName } from "../src/fileName";
+import { nameMatches, nameParts, plainName, realType, savedName } from "../src/fileName";
 import { formatSize } from "../src/format";
 import { describeError } from "../src/messages";
 import { fileSafety, nameList, NODES } from "../src/nodes";
@@ -99,4 +99,14 @@ test.each([
 ])("%s has a clear message", (error, message) => {
   expect(describeError(error)).toMatch(message);
   expect(describeError(error)).not.toContain("details");
+});
+
+test.each([
+  ["Résumé.PDF", "résumé", true],
+  ["Re\u0301sume\u0301.pdf", " RÉS ", true],
+  ["report\u202Efdp.exe", "u+202e", true],
+  ["report\u202Efdp.exe", "pdf", false],
+  ["notes.txt", "photo", false],
+])("the name %j found with %j: %s", (name, search, found) => {
+  expect(nameMatches(name, search)).toBe(found);
 });

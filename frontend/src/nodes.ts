@@ -36,6 +36,15 @@ export function fileSafety(missingPieces: string[][], up: string[]): FileSafety 
   };
 }
 
+export type NodeState = "up" | "down" | "unknown";
+
+export function nodeState(node: string, up: string[] | undefined): NodeState {
+  if (!up) return "unknown";
+  return up.includes(node) ? "up" : "down";
+}
+
+export const STATE_NAMES = { up: "Up", down: "Down", unknown: "Unknown" };
+
 export function nodeName(node: string): string {
   return node.replace(/^node(\d+)$/, "Node $1");
 }

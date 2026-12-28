@@ -1,0 +1,145 @@
+.beam-field {
+  position: relative;
+}
+
+.beam-field > :not(.beams) {
+  position: relative;
+}
+
+.beams {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  pointer-events: none;
+}
+
+.beam-track {
+  stroke: var(--track);
+  stroke-width: 2;
+}
+
+.is-broken .beam-track {
+  stroke: var(--bad);
+  stroke-dasharray: 5 6;
+}
+
+/* Every path counts as 100 long, so one beam is always 15% of its line. */
+.beam {
+  stroke: var(--cyan);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 15 85;
+  animation: beam 3.2s linear infinite;
+}
+
+.beam-line:nth-child(odd) .beam {
+  stroke: var(--sky);
+}
+
+.beam-line:nth-child(3) .beam { animation-delay: -0.6s; }
+.beam-line:nth-child(4) .beam { animation-delay: -1.2s; }
+.beam-line:nth-child(5) .beam { animation-delay: -1.8s; }
+.beam-line:nth-child(6) .beam { animation-delay: -2.4s; }
+
+@keyframes beam {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam {
+    stroke-dasharray: none;
+  }
+}
+
+.border-beam {
+  position: absolute;
+  inset: -1px;
+  border: 2px solid transparent;
+  border-radius: inherit;
+  mask-clip: padding-box, border-box;
+  mask-composite: intersect;
+  mask-image: linear-gradient(transparent, transparent), linear-gradient(#000, #000);
+  pointer-events: none;
+}
+
+.border-beam div {
+  position: absolute;
+  width: 8rem;
+  aspect-ratio: 1;
+  background: linear-gradient(to left, var(--cyan), var(--blue), transparent);
+  offset-path: rect(0 auto auto 0 round 8rem);
+  animation: border-beam 2.5s linear infinite;
+}
+
+@keyframes border-beam {
+  to {
+    offset-distance: 100%;
+  }
+}
+
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 1.375rem;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.spotlight-card:hover {
+  border-color: #3b82f6;
+  transform: translateY(-3px);
+}
+
+.spotlight-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(20rem circle at var(--spot-x, 50%) var(--spot-y, 50%), rgb(59 130 246 / 16%), transparent 65%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+.spotlight-card:hover::after {
+  opacity: 1;
+}
+
+/* Shared drawings */
+.page-paper { fill: light-dark(#ffffff, #f5f8ff); stroke: light-dark(#8fa6d6, transparent); stroke-width: 2; }
+.page-fold { fill: #b9cdf5; }
+.page-text { fill: none; stroke: #7f93bd; stroke-width: 6; stroke-linecap: round; }
+.padlock-shackle { fill: none; stroke: light-dark(#17388f, #f5f8ff); stroke-width: 8; }
+.padlock-body { fill: #3b82f6; }
+.padlock-hole { fill: #ffffff; }
+.padlock-slot { fill: none; stroke: #ffffff; stroke-width: 5; stroke-linecap: round; }
+
+.machine {
+  flex: none;
+  width: 1.875rem;
+  height: 1.75rem;
+}
+
+.machine-case { fill: light-dark(#ffffff, #0b1220); stroke: light-dark(#2563eb, #5b8dff); stroke-width: 1.5; }
+.machine.is-up circle { fill: light-dark(#04865a, #34d399); }
+.machine.is-down .machine-case { stroke: var(--bad); stroke-dasharray: 4 3; }
+.machine:not(.is-up) circle { fill: none; stroke: var(--quiet); stroke-width: 1.5; }
+
+.feature-picture { display: block; width: 100%; background: var(--picture); }
+.fill-blue { fill: #2563eb; }
+.fill-sky { fill: light-dark(#5b9bf5, #3b82f6); }
+.fill-cyan { fill: var(--cyan); }
+.picture-rings { fill: none; stroke: light-dark(#a9c2f5, #2d4b8f); stroke-width: 2; }
+.picture-shackle { fill: none; stroke: light-dark(#17388f, #dce9ff); stroke-width: 7; }
+.picture-gone { fill: none; stroke: light-dark(#7f90b5, #62749c); stroke-width: 2; stroke-dasharray: 6 6; }
+.picture-link { fill: none; stroke: var(--cyan); stroke-width: 4; stroke-dasharray: 10 8; }
+.picture-receiver { fill: light-dark(#ffffff, #16264a); stroke: var(--sky); stroke-width: 2.5; }
+.picture-person { fill: #ffffff; }
+.picture-person.is-receiver { fill: light-dark(#2563eb, #ffffff); }
+.picture-badge { fill: #f5f8ff; }
+.picture-check { fill: none; stroke: #2563eb; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }

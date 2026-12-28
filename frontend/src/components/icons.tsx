@@ -39,20 +39,26 @@ export const MoonIcon = () => (
   </Icon>
 );
 
-export const DownloadIcon = () => (
+export const UploadIcon = () => (
   <Icon>
-    <path d="M12 3v12M6.5 10 12 15.5 17.5 10M4 20h16" />
+    <path d="M12 20V5M5 12l7-7 7 7" />
   </Icon>
 );
 
-export const DeleteIcon = () => (
+export const FolderIcon = () => (
   <Icon>
-    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+    <path d="M3 5h7l2 3h9v11H3z" />
   </Icon>
 );
 
-export const ReplayIcon = () => (
+export const ServerIcon = () => (
   <Icon>
-    <path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4" />
+    <path d="M3 4h18v7H3zM3 13h18v7H3zM7 7.5h.5M7 16.5h.5" />
+  </Icon>
+);
+
+export const MenuIcon = () => (
+  <Icon>
+    <path d="M4 7h16M4 12h16M4 17h16" />
   </Icon>
 );

@@ -1,0 +1,19 @@
+# A copy of the app for speed measurements only. scripts/measure.ps1 starts it as the project
+# "scg-speed", with its own volumes, and removes it at the end. The real app keeps its limits.
+services:
+  web:
+    ports: !reset []
+  backend:
+    environment:
+      GUARDIAN_LOGIN_LIMIT: 1000/minute
+      GUARDIAN_SIGNUP_LIMIT: 1000/minute
+      GUARDIAN_UPLOAD_LIMIT: 1000/minute
+      GUARDIAN_GENERAL_LIMIT: 100000/minute
+
+  browser-check:
+    environment: [ADMIN_INVITE]
+    volumes: ["test-state:/state"]
+    mem_limit: 4g
+
+volumes:
+  test-state:

@@ -1,8 +1,8 @@
 # Design
 
-Phase 1 contains the services, secrets, database roles, audit table and health
-checks. Phase 2 adds the encryption, splitting and key code, which nothing calls
-yet. Everything else here is the design for later phases.
+Phases 1 to 3 are built: the services, the encryption and key code, the API, the
+storage nodes and a TypeScript client. There are no web pages for them yet. The
+known-keys list is still a design.
 
 ## Services
 
@@ -16,7 +16,8 @@ yet. Everything else here is the design for later phases.
 | `init` | Creates the secrets on the first start, then exits | none |
 | `migrate` | Updates the tables as the owner role, then exits | `database` |
 
-Only `web` is reachable from the host, on `127.0.0.1:8090`. The other networks
+Only `web` is reachable from the host, on `127.0.0.1:8090`. nginx uses the same port inside its container, so the address in
+the browser is the same for users and tests. The other networks
 are internal, so those services cannot reach the internet.
 
 ## Secrets
@@ -85,7 +86,10 @@ Labels are ASCII. `||` means the bytes are joined. IDs are 16-byte UUIDs.
 | Private-key key | Master key | `scg/v1/private-key` \|\| user ID |
 | Known-keys key | Master key | `scg/v1/known-keys` \|\| user ID |
 | Share 1 key | OPAQUE export key | `scg/v1/share-1` \|\| user ID |
-| Recovery proof | Share 3 | `scg/v1/recovery-proof` \|\| user ID |
+| Recovery proof | Share 3 | `scg/v1/recovery-proof` |
+
+The recovery proof has no user ID in its label, because the browser does not know the
+ID before login. The share is random, so two users never have the same proof.
 
 ## File format
 
@@ -162,24 +166,64 @@ The known-keys list is JSON: user ID, public key, when it was first seen, and
 whether the user confirmed the fingerprint. The server can still return an older
 version of the list. See the threat model.
 
+## Limits
+
+These are settings of the backend, except the username rules and the size of the
+file details.
+
+| Limit | Value |
+|---|---|
+| Username | 3 to 32 characters from `a-z 0-9 . _ -` |
+| Invite | Works once, within 7 days |
+| Account that was not activated | Removed after 1 hour. The person needs a new invite |
+| Waiting login | 60 seconds |
+| Session | 8 hours |
+| Recovery, after the code was accepted | 10 minutes |
+| Unfinished upload | 24 hours |
+| Storage per user | 2 GiB of encrypted data. Unfinished uploads count |
+| Encrypted file details | 4 KiB plus the 16-byte tag |
+| Logins, sign-ups and recoveries | 10 of each per minute and address |
+| New uploads | 60 per minute and address |
+| All requests | 1200 per minute and address |
+
+Request limits are kept in the backend's memory. They use the address that nginx
+sees. nginx overwrites `X-Real-IP`, so a value sent by the client has no effect.
+With Docker Desktop, every browser on this computer has the same address.
+
+## Usernames
+
+A username is normalized before use: spaces around it are removed and capitals are
+lowered. It cannot change, because it is the OPAQUE identifier. The database does
+not give the backend the right to change it.
+
+The username is used, and not the user ID, because an unknown name has no user ID.
+OPAQUE then answers a name in the same way whether it exists or not: the first 32
+bytes of the reply depend only on the name and the request, and the rest changes
+every time.
+
 ## Sign-up
 
 1. An admin creates a one-time invite with a role. A command in the backend
-   container creates the first admin invite.
-2. The browser runs OPAQUE registration with the user ID as the identifier. It
+   container creates the first admin invite. The same command helps if every admin
+   is locked out.
+2. The browser runs OPAQUE registration with the username as the identifier. It
    uses Argon2id with 64 MiB of memory, 3 passes and 4 lanes.
-3. The browser makes the key pair, master key and shares.
-4. The user types part of the recovery code. Only then is the account active.
+3. The server sends the user ID, which was chosen with the invite. The browser makes
+   the key pair, master key and shares, and sends the protected records. The invite
+   is now used, and the account waits for activation.
+4. The user types 3 groups of the recovery code, chosen at random. If they are right,
+   the browser sends the recovery proof. The server compares it with the stored hash
+   and activates the account.
 
 ## Login
 
-1. The browser sends the first OPAQUE message.
+1. The browser sends the username and the first OPAQUE message.
 2. The backend asks `auth` for the reply. It keeps the returned login state and
    sends the browser the reply and a random login ID.
 3. The browser sends the final message with the login ID.
 4. The backend removes the state, then asks `auth` to check the message.
-5. On success the backend starts a session and releases encrypted share 1,
-   share 2 and the encrypted private key.
+5. On success the backend starts a session and releases the user ID, encrypted
+   share 1, share 2 and the encrypted private key.
 6. The browser opens share 1, joins it with share 2 and opens the private key.
 
 Rules for the login state:
@@ -190,23 +234,37 @@ Rules for the login state:
 - It expires after 60 seconds, and the number of waiting logins is limited.
 - A backend restart loses it. The user logs in again.
 
-This needs a single backend process. For an unknown user, OPAQUE still produces a
-normal-looking reply.
+This needs a single backend process. Unknown, disabled and not yet activated users
+all get the same replies as a user with a wrong password.
 
-Sessions use an `HttpOnly`, `SameSite=Strict` cookie. Keys stay in page memory,
-so refreshing the page means logging in again.
+Sessions use an `HttpOnly`, `SameSite=Strict` cookie. The database stores only a hash
+of its value. Every request checks that the user is still active. Keys stay in page
+memory, so refreshing the page means logging in again.
+
+`SameSite` does not separate ports: every other program on `localhost` counts as the
+same site. The backend therefore checks the `Origin` header on every request that
+changes something, and refuses a missing or different one.
 
 ## Upload
 
-1. The backend returns a single-use upload ID and a file ID.
+1. The browser sends the file size. The backend checks the storage limit and returns
+   a single-use upload ID and a file ID.
 2. The browser makes the file key and encrypts the details and chunks.
 3. The backend splits each chunk and stores the pieces. At least 4 nodes must
-   accept them. With 4, the file is marked as needing repair.
+   accept them. With 4, the file is marked as needing repair. With fewer, the chunk
+   is refused and can be sent again.
 4. The browser calculates the file hash from the bytes it encrypted, wraps the file
-   key for the owner with that hash, and finishes the upload. The upload ID is closed for good.
+   key for the owner with that hash, and finishes the upload.
+5. The backend calculates the file hash again from the chunks that it received. It
+   refuses a wrong one. Otherwise it closes the upload ID for good.
 
 A repeated chunk with the same content is accepted without storing it again. One
 with different content is refused.
+
+Every chunk must have the exact size that follows from the file size. nginx accepts
+4 MiB plus the tag on the chunk route only, and 32 KiB on every other route.
+
+An upload that is not finished in time is removed with its pieces.
 
 ## Download
 
@@ -244,12 +302,15 @@ Removing a receiver deletes their wrapped key and blocks new downloads at once.
 
 ## Recovery
 
-1. The browser derives the recovery proof from the code and sends the proof. The
-   server stores only its SHA-256 hash.
-2. If the proof matches, the server releases share 2 and the encrypted private
-   key. Shares 2 and 3 rebuild the master key.
-3. The user sets a new password. The browser makes three new shares and a new
-   code. The server replaces the old records and ends all sessions.
+1. The browser derives the recovery proof from the code and sends it with the
+   username. The server stores only the SHA-256 hash of the proof. A wrong name and a
+   wrong code get the same reply.
+2. If the proof matches, the server releases the user ID, share 2 and the encrypted
+   private key. Shares 2 and 3 rebuild the master key.
+3. The user sets a new password. The browser makes three new shares and a new code.
+4. The user types 3 groups of the new code. Only then does the browser send the new
+   records. Until that moment the old password and code still work.
+5. The server replaces the old records and ends all sessions.
 
 The master key does not change, so the private key and known-keys list still open.
 Shamir cannot detect a wrong share. A wrong master key shows up when the private
@@ -260,6 +321,66 @@ SHA-256. It is written in Base32 (RFC 4648) without padding, in groups of 4 spli
 by `-`. Case and spaces are ignored. The last part catches typing mistakes.
 
 If both the password and the code are lost, the files are lost.
+
+## Storage nodes
+
+Each node offers three actions to a caller with its token: save a piece, read a
+piece, and delete all pieces of a file. A piece is named by file ID and chunk number.
+Node 1 holds the first piece of every chunk, node 2 the second, and so on.
+
+A piece is written to a temporary file, flushed to disk, and then moved to its final
+name in one step. A crash can leave a temporary file but never a half-written piece.
+Temporary files are removed when the node starts.
+
+## Deleting and cleaning up
+
+Deleting a file removes its wrapped keys at once, so nobody can open it. The pieces
+are deleted next. If a node is down, the backend tries again every minute until all
+nodes have confirmed.
+
+The same task removes expired uploads, sessions, invites and accounts that were never
+activated.
+
+## Repair
+
+`python -m app.cli repair` reads every piece of every file and compares it with its
+hash. It rebuilds missing or bad pieces from 3 good ones and saves them again. It
+reports chunks that have fewer than 3 good pieces.
+
+## Disabling a user
+
+An admin can disable another user. Their sessions end at once and they cannot log in
+or recover. Files that they shared earlier stay available to the receivers.
+
+## Audit log
+
+Each entry is saved in the same transaction as the action. It holds IDs and never a
+username that somebody typed, a file name, a key or a token. Actions: creating
+invites, sign-up, activation, successful and failed logins of real users, logout,
+recovery, disabling users, uploading, starting a download, sharing, removing a share,
+deleting and repairing.
+
+## API
+
+All bodies are JSON with binary values in Base64url, except chunks, which are raw
+bytes. Errors have the form `{"detail": "a_short_code"}`.
+
+| Route | Who |
+|---|---|
+| `POST /api/signup/start`, `/finish`, `/activate` | Anyone with an invite |
+| `POST /api/login/start`, `/finish` | Anyone |
+| `POST /api/recovery/start`, `/password`, `/finish` | Anyone with a recovery code |
+| `POST /api/logout` | Logged in |
+| `POST /api/invites` | Admin |
+| `GET /api/users`, `POST /api/users/{id}/disable` | Admin |
+| `GET /api/audit` | Admin |
+| `GET /api/receivers/{username}` | Sender |
+| `POST /api/uploads`, `PUT /api/uploads/{id}/chunks/{n}`, `POST /api/uploads/{id}/finish` | Sender |
+| `GET /api/files`, `GET /api/files/{id}/chunks/{n}` | Sender, receiver |
+| `DELETE /api/files/{id}` | Owner |
+| `GET` and `POST /api/files/{id}/shares`, `DELETE /api/files/{id}/shares/{user}` | Owner |
+
+A file that belongs to somebody else gives the same 404 as one that does not exist.
 
 ## Roles
 
@@ -272,15 +393,17 @@ If both the password and the code are lost, the files are lost.
 
 ## Tables
 
-Only `audit_log` exists in Phase 1.
-
 | Table | Main contents |
 |---|---|
-| `users` | Name, role, state, OPAQUE record, public key, encrypted private key, encrypted share 1, share 2, recovery proof hash, encrypted known-keys list |
-| `invites` | Hash of the invite token, role, expiry, used time |
+| `users` | Username, role, state, OPAQUE record, public key, encrypted private key, encrypted share 1, share 2, recovery proof hash |
+| `invites` | Hash of the invite token, future user ID, role, expiry, used time |
 | `sessions` | Hash of the session token, user, expiry |
-| `uploads` | File, owner, state, expiry |
-| `files` | Owner, encrypted details, number of chunks, file hash, state |
-| `pieces` | File, chunk number, node, SHA-256 |
+| `files` | Owner, state, size, number of chunks, encrypted details, file hash |
+| `uploads` | File, expiry, finished time |
+| `chunks` | File, chunk number, SHA-256 of the encrypted chunk |
+| `pieces` | File, chunk number, node, SHA-256, whether the node has stored it |
 | `file_keys` | File, sender, receiver, wrapped key |
 | `audit_log` | Time, actor, action, target, details |
+
+The encrypted known-keys list is added in Phase 4, together with the code that
+compares keys.

@@ -1,9 +1,9 @@
 import { combine, split } from "shamir-secret-sharing";
 
-import { concat, randomBytes, type Bytes } from "./bytes";
+import { concat, randomBytes, utf8, type Bytes } from "./bytes";
 import { IntegrityError } from "./errors";
 import { importKeyPair } from "./keyPair";
-import { hkdf, labelled } from "./keys";
+import { hkdf } from "./keys";
 import { decryptRecord } from "./records";
 
 export interface MasterKeyShares {
@@ -45,6 +45,6 @@ export async function unlockAccount(
 }
 
 /** Shows the server that the user has the recovery code, without sending the share. */
-export function recoveryProof(share3: Bytes, userId: string): Promise<Bytes> {
-  return hkdf(share3, labelled("recovery-proof", userId));
+export function recoveryProof(share3: Bytes): Promise<Bytes> {
+  return hkdf(share3, utf8("scg/v1/recovery-proof"));
 }

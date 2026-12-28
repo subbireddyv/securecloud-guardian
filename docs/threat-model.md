@@ -1,8 +1,7 @@
 # Threat model
 
 This describes the finished design. The **Test** column says when each defence is
-tested. A defence marked with a later phase is not built yet. The Phase 2 code is
-tested on its own, but nothing calls it yet.
+tested. A defence marked with a later phase is not built or not fully tested yet.
 
 ## What is protected
 
@@ -34,7 +33,11 @@ tested on its own, but nothing calls it yet.
 | Reuse a nonce through a retry or rename | Retries send the same bytes; details cannot change | Phase 2 |
 | Guess passwords from a stolen database | OPAQUE's setup is not in the database | Phase 3 |
 | Reuse a captured login message | Login state works once and expires after 60 seconds | Phase 3 |
-| Find valid usernames through login | OPAQUE replies for unknown users too | Phase 3 |
+| Find valid usernames through login or recovery | The OPAQUE identifier is the username, and every failure gets the same reply | Phase 3 |
+| Send requests from another program on localhost | Origin check on every request that changes something | Phase 3 |
+| Avoid request limits with a false address header | nginx overwrites the header | Phase 3 |
+| Use up the disk | Storage limit per user, exact chunk sizes, expired uploads are removed | Phase 3 |
+| Leave a half-written piece after a crash | Pieces get their final name only when complete | Phase 3 |
 | Move a wrapped key to another file or user | File, sender and receiver IDs are in the HPKE info | Phase 2 |
 | Replace a file's content, as a receiver who knows the file key and controls the server | The file hash is in the HPKE info, and the browser recalculates it | Phase 2 |
 | Pretend that a file came from someone else | HPKE auth mode uses the sender's private key | Phase 2 |
@@ -96,6 +99,19 @@ kept in memory and reset when the backend restarts.
 
 **Future quantum computers.** The P-256 key wrapping is not safe against them. Data
 saved today could be opened later.
+
+**Other programs on this computer.** Browsers send a `localhost` cookie to every port.
+Another web server on `localhost` could read the session cookie if you open its page.
+It could then act as you, but the cookie does not open any key.
+
+**Names of accounts, for people with some access.** Someone with an invite can see that
+a name is taken. A sender can check if a username exists.
+
+**A file name shown before the download.** The browser checks the name against the
+sender's hash only when the whole file has arrived. Before that, a receiver who also
+controls the server could show a wrong name.
+
+**A disabled sender's files.** Receivers keep access to files that were shared earlier.
 
 **Use without HTTPS on other devices.** The app listens only on this computer. Any
 other setup needs HTTPS.

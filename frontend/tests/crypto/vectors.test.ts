@@ -122,6 +122,6 @@ describe("our format matches the saved vectors", () => {
   test("recovery code and proof", async () => {
     expect(await encodeRecoveryCode(fromHex(v.share))).toBe(v.recoveryCode);
     expect(hex(await decodeRecoveryCode(v.recoveryCode))).toBe(v.share);
-    expect(hex(await recoveryProof(fromHex(v.share), v.senderId))).toBe(v.recoveryProof);
+    expect(hex(await recoveryProof(fromHex(v.share)))).toBe(v.recoveryProof);
   });
 });

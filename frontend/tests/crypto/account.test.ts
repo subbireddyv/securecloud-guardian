@@ -151,9 +151,9 @@ describe("recovery code", () => {
     await expect(decodeRecoveryCode(future)).rejects.toThrow("unknown version");
   });
 
-  test("the proof differs between users and does not contain the share", async () => {
-    const proof = await recoveryProof(share, ALICE);
-    expect(proof).not.toEqual(await recoveryProof(share, BOB));
+  test("the proof depends on the share and does not contain it", async () => {
+    const proof = await recoveryProof(share);
+    expect(proof).not.toEqual(await recoveryProof(randomBytes(33)));
     expect(proof).not.toEqual(share.slice(0, 32));
   });
 });

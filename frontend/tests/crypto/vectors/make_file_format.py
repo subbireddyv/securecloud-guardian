@@ -139,7 +139,9 @@ vectors = {
     "knownKeysRecord": record("known-keys", master_key, SENDER_ID, b"[]"),
     "share1Record": record("share-1", export_key, SENDER_ID, share),
     "share": share,
-    "recoveryProof": derive(share, "recovery-proof", SENDER_ID),
+    "recoveryProof": HKDF(
+        hashes.SHA256(), 32, salt=b"", info=b"scg/v1/recovery-proof"
+    ).derive(share),
     "recoveryCode": "-".join(code[i : i + 4] for i in range(0, len(code), 4)),
 }
 print(json.dumps(vectors, indent=2, ensure_ascii=False, default=bytes.hex))

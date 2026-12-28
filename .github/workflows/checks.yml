@@ -1,0 +1,75 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP: docker compose --progress quiet -p scg-test -f compose.yaml -f compose.test.yaml --profile check
+
+jobs:
+  parts:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [storage-node-check, auth-check, frontend-check, crypto-browser-check]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: $APP build ${{ matrix.check }}
+      - run: $APP run --rm --no-deps ${{ matrix.check }}
+
+  demo:
+    name: demo in the browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: docker compose -f compose.demo.yaml up -d --build --wait demo
+      - run: docker compose -f compose.demo.yaml run --rm --build --no-deps demo-check
+
+  # scripts/check.ps1 also tests a 512 MiB file, stopped nodes, the repair and the warnings.
+  app:
+    name: whole app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: The page shows the saved test results
+        run: cmp results/activity-second-test.json frontend/src/activityResults.json
+      - name: Build and start
+        run: |
+          $APP build
+          $APP up -d --wait web backend auth activity db node1 node2 node3 node4 node5
+      - name: Browser tests
+        run: |
+          ADMIN_INVITE=$($APP exec -T backend python -m app.cli invite-admin | tail -n 1)
+          export ADMIN_INVITE
+          $APP run --rm --no-deps browser-check npx playwright test csp flow pages story --grep-invert "@"
+      - name: Activity service
+        run: |
+          $APP run --rm --no-deps activity-check
+          $APP exec -T activity python - < tests/check_activity_service.py
+      - name: No secrets in the database, logs and nodes
+        run: |
+          { $APP exec -T db pg_dump -U postgres guardian; $APP logs --no-color; } |
+            $APP run --rm -T --no-deps leak-check
+          for node in 1 2 3 4 5; do
+            $APP exec -T "node$node" python - < tests/check_node_secrets.py
+          done
+      # Last, because these tests leave broken files behind.
+      - name: Backend tests
+        run: $APP run --rm --no-deps backend-check

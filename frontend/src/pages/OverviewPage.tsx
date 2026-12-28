@@ -5,7 +5,7 @@ import { NodesStat } from "../components/NodesStat";
 import { LoadProblem, NodeWarning } from "../components/PageProblems";
 import { SpaceUsed } from "../components/SpaceUsed";
 import { Stat } from "../components/Stat";
-import { formatSize } from "../format";
+import { count, formatSize } from "../format";
 import type { HealthState } from "../nodes";
 
 const load = (session: Session) => session.admin.overview();
@@ -36,6 +36,13 @@ export function OverviewPage({ health, ...props }: AdminPageProps & { health: He
           <Stat name="Uploads" value={data?.uploads} />
           <Stat name="Downloads" value={data?.downloads} />
         </ul>
+      </section>
+      <section className="panel text-panel" aria-labelledby="warnings">
+        <h2 id="warnings">Activity warnings</h2>
+        <p>
+          {data && (data.openWarnings === 0 ? "No open warnings." : <strong>{count(data.openWarnings, "open warning")}</strong>)}{" "}
+          <Link href="/admin/warnings">See the activity warnings</Link>
+        </p>
       </section>
       <section className="panel text-panel" aria-labelledby="sign-up">
         <h2 id="sign-up">Sign-up</h2>

@@ -19,7 +19,7 @@ export function AuditPage(props: AdminPageProps) {
 
   const loadOlder = async () => {
     try {
-      const more = await props.session.admin.readAuditLog(entries.at(-1)?.id);
+      const more = await props.session.admin.readAuditLog({ before: entries.at(-1)?.id });
       setOlder([...older, ...more]);
       setAtEnd(more.length < PAGE);
       setProblem(undefined);

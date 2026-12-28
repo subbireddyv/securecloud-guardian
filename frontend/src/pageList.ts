@@ -6,6 +6,7 @@ import {
   OverviewIcon,
   PeopleIcon,
   PersonIcon,
+  PulseIcon,
   ServerIcon,
   SettingsIcon,
 } from "./components/icons";
@@ -32,6 +33,7 @@ export const PAGES: Record<Role, [Page, ...Page[]]> = {
     { path: "/admin/users", title: "Users", Icon: PeopleIcon },
     { path: "/admin/invites", title: "Invites", Icon: InviteIcon },
     NODES,
+    { path: "/admin/warnings", title: "Activity warnings", Icon: PulseIcon },
     { path: "/admin/audit", title: "Audit log", Icon: LogIcon },
     { path: "/admin/settings", title: "Settings", Icon: SettingsIcon },
     ACCOUNT,

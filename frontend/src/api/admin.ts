@@ -45,6 +45,30 @@ export interface Overview {
   failedLogins: number;
   uploads: number;
   downloads: number;
+  openWarnings: number;
+}
+
+export interface ActivityWarning {
+  id: number;
+  userId: string;
+  username: string;
+  /** The end of the ten minutes in which it was noticed. */
+  windowEnd: string;
+  /** From 0 to 100. It is not a probability. */
+  score: number;
+  reason: string;
+  state: "open" | "fine" | "handled";
+  closedBy: string | null;
+  closedAt: string | null;
+}
+
+export interface ActivityWarnings {
+  /** False if the activity service has not finished a check for a while. */
+  running: boolean;
+  checkedAt: string | null;
+  open: ActivityWarning[];
+  closed: ActivityWarning[];
+  notEnoughActivity: string[];
 }
 
 export interface AppSettings {
@@ -103,8 +127,20 @@ export class AdminApi {
     return putJson("/settings", settings, this.#signal);
   }
 
-  /** The newest entries first. Pass the last ID to get the next page. */
-  readAuditLog(before?: number): Promise<AuditEntry[]> {
-    return getJson(before === undefined ? "/audit" : `/audit?before=${String(before)}`, this.#signal);
+  /** The newest entries first. Pass the last ID as "before" to get the next page. */
+  readAuditLog({ before, user }: { before?: number | undefined; user?: string } = {}): Promise<AuditEntry[]> {
+    const query = new URLSearchParams();
+    if (before !== undefined) query.set("before", String(before));
+    if (user !== undefined) query.set("user", user);
+    return getJson(`/audit?${query.toString()}`, this.#signal);
+  }
+
+  listWarnings(): Promise<ActivityWarnings> {
+    return getJson("/warnings", this.#signal);
+  }
+
+  /** Changes only the warning, never the user. */
+  closeWarning(warningId: number, state: "fine" | "handled"): Promise<void> {
+    return postJson(`/warnings/${String(warningId)}/close`, { state }, this.#signal);
   }
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import results from "../src/activityResults.json";
 import { ApiError } from "../src/api/http";
 import { IntegrityError } from "../src/crypto/errors";
 import { nameMatches, nameParts, plainName, realType, savedName } from "../src/fileName";
@@ -144,4 +145,16 @@ test.each([
   ["Tall.Tree-77.oak", "tall.tree"],
 ])("%j contains the username %j", (password, username) => {
   expect(unmet(password, username)).toEqual(["username"]);
+});
+
+test("the text about the test results is still true", () => {
+  const { "Isolation Forest": model, "Fixed rules, counts": rules } = results.detectors;
+  expect(rules.attacks["password guessing"].found).toBeGreaterThan(model.attacks["password guessing"].found);
+  expect(rules.attacks["mass sharing"].found).toBeGreaterThan(model.attacks["mass sharing"].found);
+  expect(rules.precision).toBeGreaterThan(model.precision);
+  expect(model.attacks["slow copying"].found).toBeGreaterThan(rules.attacks["slow copying"].found);
+  for (const { attacks } of [model, rules]) {
+    expect(attacks["odd hours"].recall).toBeLessThan(0.1);
+    expect(attacks["slow copying"].recall).toBeLessThan(0.5);
+  }
 });

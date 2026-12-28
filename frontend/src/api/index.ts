@@ -6,7 +6,7 @@ export {
   signUp,
   type NewRecoveryCode,
 } from "./account";
-export type { AppSettings, AuditEntry, InviteSummary, Overview, UserSummary } from "./admin";
+export type { ActivityWarning, AppSettings, AuditEntry, InviteSummary, Overview, UserSummary } from "./admin";
 export { ApiError } from "./http";
 export { keyState, type KeyState, type KnownList, type PersonKey } from "./knownKeys";
 export { fingerprintOf } from "./session";

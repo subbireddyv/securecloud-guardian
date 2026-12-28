@@ -618,6 +618,8 @@ tbody th {
 }
 
 .user-table small,
+.warning-table small,
+.result-table small,
 .invite-table small {
   display: block;
 }
@@ -625,12 +627,20 @@ tbody th {
 .user-table thead th:nth-child(1) { width: 24%; }
 .user-table thead th:nth-child(2) { width: 9%; }
 .user-table thead th:nth-child(3) { width: 14%; }
+.warning-table thead th:nth-child(1) { width: 16%; }
+.warning-table thead th:nth-child(2) { width: 9%; }
+.warning-table thead th:nth-child(3) { width: 17%; }
+.warning-table thead th:nth-child(5) { width: 26%; }
+.result-table thead th:nth-child(1) { width: 52%; }
 .audit-table thead th:nth-child(1) { width: 21%; }
 .audit-table thead th:nth-child(5) { width: 11%; }
 
 .audit-table td,
 .audit-table th,
 .user-table th,
+.warning-table td,
+.warning-table th,
+.result-table th,
 .invite-table td {
   overflow-wrap: anywhere;
 }

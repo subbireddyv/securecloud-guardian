@@ -25,6 +25,8 @@ const ACTIONS: Record<string, string> = {
   "settings.sign_up_changed": "Changed the sign-up mode",
   "settings.user_limit_changed": "Changed the normal limit",
   "settings.total_limit_changed": "Changed the total limit",
+  "warning.fine": "Closed a warning as fine",
+  "warning.handled": "Closed a warning as handled",
   "storage.repaired": "Repaired the storage",
 };
 

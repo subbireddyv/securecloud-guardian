@@ -6,7 +6,7 @@ services:
   backend:
     environment:
       # High enough for the tests to log in often, low enough to test the limit itself.
-      GUARDIAN_LOGIN_LIMIT: 60/minute
+      GUARDIAN_LOGIN_LIMIT: 120/minute
       GUARDIAN_SIGNUP_LIMIT: 60/minute
       GUARDIAN_RECOVERY_LIMIT: 60/minute
 

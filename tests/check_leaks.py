@@ -31,9 +31,10 @@ def forms(secret: bytes) -> list[bytes]:
 
 secrets = {name: state[name].encode() for name in (
     "password", "oldPassword", "adminPassword", "recoveryCode", "newRecoveryCode",
-    "fileName", "marker",
+    "fileName", "marker", "storyPassword", "storyNewPassword", "storyLaterPassword",
+    "storyOldCode", "storyNewCode", "storyFileName", "unknownName", "invite",
 )}
-for name in ("recoveryCode", "newRecoveryCode"):
+for name in ("recoveryCode", "newRecoveryCode", "storyOldCode", "storyNewCode"):
     plain = secrets[name].replace(b"-", b"")
     secrets[f"{name} without dashes"] = plain
     code = base64.b32decode(plain + b"=" * (-len(plain) % 8))

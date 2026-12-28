@@ -12,13 +12,32 @@ const row = (page: Page, name: string) =>
 
 const useLightMode = (page: Page) => page.addInitScript(() => localStorage.setItem("theme", "light"));
 
-async function logIn(page: Page): Promise<void> {
-  await page.goto("/files");
-  await page.getByLabel("Username").fill("alice");
-  await page.getByLabel("Password", { exact: true }).fill(readState()["password"] ?? "");
+async function logIn(page: Page, name = "alice", password = readState()["password"]): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(name);
+  await page.getByLabel("Password", { exact: true }).fill(password ?? "");
   await page.getByRole("button", { name: "Log in" }).click();
+  if (name === "test-admin") {
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    return;
+  }
   await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
   await expect(row(page, FIRST)).toBeVisible();
+}
+
+const ADMIN_PAGES = ["Overview", "Users", "Invites", "Storage nodes", "Audit log", "Settings", "Account"];
+
+/** Uses the side menu, or the menu behind the button on a narrow screen. */
+async function openPage(page: Page, title: string): Promise<void> {
+  const opener = page.getByRole("button", { name: "Open the menu" });
+  if (await opener.isVisible()) await opener.click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: title, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+}
+
+async function logOut(page: Page): Promise<void> {
+  await page.getByRole("complementary").getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByText("You are logged out.")).toBeVisible();
 }
 
 const choose = (page: Page, name: string, content = `content of ${name}`) =>
@@ -90,7 +109,7 @@ test("everything works with the keyboard alone", async ({ page }) => {
   await keyboard.press("Tab");
   await keyboard.type("wrong");
   await keyboard.press("Enter");
-  await expect(page.getByRole("alert")).toContainText("The username or password is wrong.");
+  await expect(page.getByRole("alert")).toHaveText("Wrong username or password.");
   await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
   await keyboard.type(readState()["password"] ?? "");
   await keyboard.press("Enter");
@@ -118,7 +137,7 @@ test("everything works with the keyboard alone", async ({ page }) => {
 });
 
 test("login does not freeze the page and leaves nothing behind", async ({ page }) => {
-  await page.goto("/files");
+  await page.goto("/login");
   await page.evaluate(() => {
     const w = window as unknown as { longest: number };
     w.longest = 0;
@@ -176,7 +195,7 @@ test("a dropped file is locked, split and stored with real counts", async ({ pag
   // The upload goes on while the visitor looks at another page.
   await page.getByRole("link", { name: "SecureCloud Guardian" }).click();
   release();
-  await page.getByRole("link", { name: "My files", exact: true }).click();
+  await page.getByRole("link", { name: "Open the app" }).click();
   await expect(panel).toContainText("Confirmed by the nodes15 of 15 pieces");
   await expect(row(page, "dropped.bin")).toContainText("5 of 5Safe");
   await expect(panel.locator(".beam")).toHaveCount(0);
@@ -230,6 +249,24 @@ test("upload problems have clear messages", async ({ page }) => {
   await expect(panel).toContainText("No upload is running");
 });
 
+test("an upload can be cancelled, and so can one that waits", async ({ page }) => {
+  await logIn(page);
+  await page.route("**/chunks/1", () => {
+    // Never answered, so the upload is still running when it is cancelled.
+  });
+  await drop(page, "running.bin", 9 * 1024 * 1024);
+  await drop(page, "waiting.bin", 10);
+  const panel = page.getByRole("region", { name: "Uploads" });
+  await expect(panel).toContainText("Split and stored1 of 3 parts");
+  const before = await page.evaluate(async () => (await (await fetch("/api/account")).json()).usedBytes);
+  await panel.getByRole("button", { name: "Cancel the upload of waiting.bin" }).click();
+  await panel.getByRole("button", { name: "Cancel the upload of running.bin" }).click();
+  await expect(panel.getByText("Cancelled. Its space is free again.")).toHaveCount(2);
+  const after = await page.evaluate(async () => (await (await fetch("/api/account")).json()).usedBytes);
+  expect(before - after).toBe(9 * 1024 * 1024 + 3 * 16);
+  await expect(row(page, "waiting.bin")).toHaveCount(0);
+});
+
 test("a large file needs a confirmation, and one over the limit is refused", async ({ page }) => {
   await logIn(page);
   await drop(page, "large.bin", 101 * 1024 * 1024);
@@ -279,7 +316,7 @@ test("the search stays in the browser", async ({ page }) => {
 test("the menu has only pages that exist, and opens on a phone", async ({ page }) => {
   await logIn(page);
   const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
-  await expect(links).toHaveText(["My files", "Storage nodes"]);
+  await expect(links).toHaveText(["My files", "Shared with me", "Storage nodes", "Account"]);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(links).toHaveCount(0);
   const opener = page.getByRole("button", { name: "Open the menu" });
@@ -293,7 +330,7 @@ test("the menu has only pages that exist, and opens on a phone", async ({ page }
   await opener.click();
   await menu.getByRole("link", { name: "Storage nodes" }).click();
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Storage nodes" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Storage nodes" })).toBeFocused();
 });
 
 test("the pages fit every width", async ({ page }) => {
@@ -309,14 +346,32 @@ test("the pages fit every width", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".beam")).toHaveCount(6);
   await checkWidths();
-  await page.goto("/files");
-  await checkWidths();
+  for (const path of ["/login", "/signup", "/recover"]) {
+    await page.goto(path);
+    await checkWidths();
+  }
   await logIn(page);
   const name = `${"long-name-".repeat(20)}.txt`;
   await choose(page, name);
   await expect(row(page, name)).toBeVisible();
   await checkWidths();
+  await row(page, name).getByRole("button", { name: "Share" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Who has access");
+  await checkWidths();
+  await page.keyboard.press("Escape");
+  for (const title of ["Shared with me", "Storage nodes", "Account"]) {
+    await openPage(page, title);
+    await checkWidths();
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openPage(page, "My files");
   await deleteFile(page, name);
+  await logOut(page);
+  await logIn(page, "test-admin", readState()["adminPassword"]);
+  for (const title of ADMIN_PAGES) {
+    await openPage(page, title);
+    await checkWidths();
+  }
 });
 
 test("reduced motion stops every animation", async ({ page }) => {
@@ -364,6 +419,49 @@ for (const theme of ["light", "dark"] as const) {
       await checkAccessibility(page, "delete dialog");
       await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
       await expect(row(page, "checked.txt")).toHaveCount(0);
+      await row(page, FIRST).getByRole("button", { name: "Share" }).click();
+      await page.getByLabel("Exact username").fill("nobody-here");
+      await page.getByRole("button", { name: "Find" }).click();
+      await expect(page.getByText("Nobody has exactly this username.")).toBeVisible();
+      await checkAccessibility(page, "share dialog");
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Account menu" }).click();
+      await checkAccessibility(page, "account menu");
+      await page.keyboard.press("Escape");
+      for (const title of ["Shared with me", "Storage nodes", "Account"]) {
+        await openPage(page, title);
+        await checkAccessibility(page, title);
+      }
+    });
+
+    test(`accessibility rules of the sign-up and admin pages, ${theme}, ${String(width)} wide`, async ({ page }) => {
+      if (theme === "light") await useLightMode(page);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/signup");
+      await page.getByLabel("Password", { exact: true }).fill("Half-done");
+      await checkAccessibility(page, "sign-up");
+      await page.getByLabel("Username").fill(`checks-${theme}-${String(width)}`);
+      await page.getByLabel("Password", { exact: true }).fill("Nine-9-lanterns");
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await expect(page.getByTestId("recovery-code")).toBeVisible();
+      await checkAccessibility(page, "recovery code");
+      await page.goto("/recover");
+      await checkAccessibility(page, "recovery");
+      await logIn(page, "test-admin", readState()["adminPassword"]);
+      for (const title of ADMIN_PAGES) {
+        await openPage(page, title);
+        await checkAccessibility(page, title);
+      }
+      await openPage(page, "Invites");
+      await page.getByRole("button", { name: "Create an invite" }).click();
+      await expect(page.getByTestId("invite-code")).toBeVisible();
+      await checkAccessibility(page, "a new invite");
+      await page.getByRole("button", { name: /Remove the invite/ }).first().click();
+      await expect(page.getByText("The invite is removed.")).toBeVisible();
+      await openPage(page, "Users");
+      await page.getByRole("button", { name: "Set limit for alice" }).click();
+      await checkAccessibility(page, "space limit");
     });
   }
 }

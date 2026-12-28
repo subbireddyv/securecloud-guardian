@@ -52,7 +52,7 @@ export async function logIn(page: Page, username: string, password: string): Pro
 
 export async function signUp(
   page: Page,
-  invite: string,
+  invite: string | undefined,
   username: string,
   password: string,
 ): Promise<string> {

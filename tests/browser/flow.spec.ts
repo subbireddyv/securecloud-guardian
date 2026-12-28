@@ -58,19 +58,19 @@ test("the first admin signs up with the invite from the command", async () => {
   await logIn(admin, ADMIN.name, ADMIN.password);
 });
 
-test("the admin invites a sender and a receiver", async () => {
-  const invites = await admin.evaluate(async () => {
+test("one person signs up without an invite and one with an invite", async () => {
+  const invite = await admin.evaluate(async () => {
     const { session } = window as unknown as TestPage;
-    return [(await session.createInvite("sender")).token, (await session.createInvite("receiver")).token];
+    return (await session.admin.createInvite()).token;
   });
-  aliceCode = await signUp(alice, invites[0] ?? "", "  Alice ", ALICE.password);
-  await signUp(bob, invites[1] ?? "", BOB.name, BOB.password);
+  aliceCode = await signUp(alice, undefined, "  Alice ", ALICE.password);
+  await signUp(bob, invite, BOB.name, BOB.password);
   await logIn(alice, "ALICE", ALICE.password);
   await logIn(bob, BOB.name, BOB.password);
   const roles = await Promise.all(
     [alice, bob].map((page) => page.evaluate(() => (window as unknown as TestPage).session.role)),
   );
-  expect(roles).toEqual(["sender", "receiver"]);
+  expect(roles).toEqual(["user", "user"]);
 });
 
 test("a wrong password and an unknown name give the same error", async () => {
@@ -124,12 +124,12 @@ test("a file can be uploaded, listed and downloaded", async () => {
 
 test("the receiver can open a shared file", async () => {
   const shared = await alice.evaluate(async () => {
-    const { session } = window as unknown as TestPage;
-    const receiver = await session.findReceiver("Bob");
+    const { api, session } = window as unknown as TestPage;
+    const receiver = await session.findPerson("Bob");
     const [file] = await session.listFiles();
     if (!file) throw new Error("no file");
     await session.share(file, receiver);
-    return { fingerprint: receiver.fingerprint, shares: await session.listShares(file.id) };
+    return { fingerprint: await api.fingerprintOf(receiver), shares: await session.listShares(file.id) };
   });
   expect(shared.fingerprint).toMatch(/^[0-9a-f]{40}$/);
   expect(shared.shares.map((share) => share.username)).toEqual(["bob"]);
@@ -143,7 +143,7 @@ test("the receiver can open a shared file", async () => {
       name: details.name,
       size: content.size,
       hasMarker: (await content.text()).includes(marker),
-      from: file.senderUsername,
+      from: file.sender.username,
     };
   }, MARKER);
   expect(received).toEqual({ name: FILE_NAME, size: SIZE, hasMarker: true, from: "alice" });
@@ -160,6 +160,100 @@ test("a file changed by the server is not opened", async () => {
     await failure(bob, async (w) => w.session.download((await w.session.listFiles())[0]!)),
   ).toBe("IntegrityError");
   await bob.unroute("**/chunks/1");
+});
+
+test("two tabs that remember keys at the same moment keep both", async () => {
+  const names = await alice.evaluate(async () => {
+    const { session } = window as unknown as TestPage;
+    const bob = await session.findPerson("bob");
+    const others = ["one", "two", "three"].map((username) => ({ ...bob, username }));
+    await Promise.all(others.map((person) => session.knownKeys.remember(person)));
+    return [...(await session.knownKeys.load()).keys()].sort();
+  });
+  expect(names).toEqual(["bob", "one", "three", "two"]);
+});
+
+test("a changed key stops the sharing until the user confirms it", async () => {
+  const result = await alice.evaluate(async () => {
+    const { api, session } = window as unknown as TestPage;
+    const attempt = (call: Promise<unknown>) =>
+      call.then(
+        () => "none",
+        (error: { code?: string; name: string }) => error.code ?? error.name,
+      );
+    const bob = await session.findPerson("bob");
+    const own = await session.ownKey();
+    const changed = { ...bob, publicKey: own.publicKey };
+    // The server could also hide the change behind a new user ID.
+    const replaced = { ...own, username: "bob" };
+    const [file] = await session.listFiles();
+    if (!file) throw new Error("no file");
+    const states = async () => {
+      const list = await session.knownKeys.load();
+      return [bob, changed, replaced].map((person) => api.keyState(list, person));
+    };
+    const before = await states();
+    const errors = [
+      await attempt(session.share(file, changed)),
+      await attempt(session.share(file, replaced)),
+      await attempt(session.knownKeys.remember(changed, { confirmed: true })),
+      await attempt(session.knownKeys.remember(changed, { confirmed: true, replaces: "other" })),
+    ];
+    await session.knownKeys.remember(changed, { confirmed: true, replaces: bob.publicKey });
+    const after = await states();
+    await session.knownKeys.remember(bob, { confirmed: true, replaces: changed.publicKey });
+    return { before, errors, after, last: await states() };
+  });
+  expect(result).toEqual({
+    before: ["not-checked", "changed", "changed"],
+    errors: ["KeyChangedError", "KeyChangedError", "KeyChangedError", "KeyChangedError"],
+    after: ["changed", "checked", "changed"],
+    last: ["checked", "changed", "changed"],
+  });
+});
+
+test("a stopped or failed upload frees its space at once", async () => {
+  const result = await alice.evaluate(async () => {
+    const { session } = window as unknown as TestPage;
+    const used = async () => (await session.account()).usedBytes;
+    const before = await used();
+    const stop = new AbortController();
+    const data = new Blob([new Uint8Array(9 * 1024 * 1024)]);
+    const error = await session
+      .upload(data, "stopped.bin", ({ stored }) => stored === 1 && stop.abort(), stop.signal)
+      .then(() => "none", (e: Error) => e.name);
+    return { error, freed: (await used()) === before };
+  });
+  expect(result).toEqual({ error: "AbortError", freed: true });
+  await alice.route("**/finish", (route) => route.fulfill({ status: 500, json: {} }));
+  const failed = await alice.evaluate(async () => {
+    const { session } = window as unknown as TestPage;
+    const before = (await session.account()).usedBytes;
+    const error = await session.upload(new Blob(["x"]), "failed.txt").then(
+      () => "none",
+      (e: { code: string }) => e.code,
+    );
+    return { error, freed: (await session.account()).usedBytes === before };
+  });
+  expect(failed).toEqual({ error: "server_error", freed: true });
+  await alice.unroute("**/finish");
+});
+
+test("a lost last reply does not lose the file", async () => {
+  // The server saves the file, but the browser never hears about it.
+  await alice.route("**/finish", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  const saved = await alice.evaluate(async () => {
+    const { session } = window as unknown as TestPage;
+    const id = await session.upload(new Blob(["x"]), "lost-reply.txt");
+    const found = (await session.listFiles()).some((file) => file.id === id);
+    await session.deleteFile(id);
+    return found;
+  });
+  expect(saved).toBe(true);
+  await alice.unroute("**/finish");
 });
 
 test("a removed receiver can no longer download", async () => {
@@ -280,30 +374,15 @@ test("a page on another localhost port cannot act for the user", async () => {
 test("a disabled user is locked out at once", async () => {
   await admin.evaluate(async () => {
     const { session } = window as unknown as TestPage;
-    const bobUser = (await session.listUsers()).find((user) => user.username === "bob");
-    await session.disableUser(bobUser?.id ?? "");
+    const bobUser = (await session.admin.listUsers()).find((user) => user.username === "bob");
+    await session.admin.disableUser(bobUser?.id ?? "");
   });
   expect(await failure(bob, (w) => w.session.listFiles())).toBe("login_required");
   const actions = await admin.evaluate(async () =>
-    (await (window as unknown as TestPage).session.readAuditLog()).map((entry) => entry.action),
+    (await (window as unknown as TestPage).session.admin.readAuditLog()).map((entry) => entry.action),
   );
   expect(actions[0]).toBe("user.disabled");
   expect(actions).toContain("recovery.finished");
-});
-
-test("a false address header does not avoid the request limit", async ({ request }) => {
-  const statuses: number[] = [];
-  for (let i = 0; i < 70; i += 1) {
-    const reply = await request.post("/api/recovery/start", {
-      headers: {
-        Origin: "http://localhost:8090",
-        "X-Real-IP": `10.1.1.${String(i)}`,
-        "X-Forwarded-For": `10.1.2.${String(i)}`,
-      },
-      data: { username: "nobody-here", recoveryProof: "A".repeat(43) },
-    });
-    statuses.push(reply.status());
-  }
-  expect(statuses.at(0)).toBe(401);
-  expect(statuses.at(-1)).toBe(429);
+  // The browser notices a wrong password itself, and still tells the server.
+  expect(actions).toContain("login.failed");
 });

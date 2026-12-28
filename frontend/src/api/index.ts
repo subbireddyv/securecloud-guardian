@@ -7,5 +7,6 @@ export type {
   Receiver,
   Role,
   Session,
+  UploadProgress,
   UserSummary,
 } from "./session";

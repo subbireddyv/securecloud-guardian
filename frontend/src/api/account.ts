@@ -1,5 +1,3 @@
-import * as opaque from "@serenity-kit/opaque";
-
 import { sha256, type Bytes } from "../crypto/bytes";
 import { RecoveryCodeError } from "../crypto/errors";
 import { createKeyPair, exportPublicKey } from "../crypto/keyPair";
@@ -13,6 +11,7 @@ import { decryptRecord, encryptRecord } from "../crypto/records";
 import { decodeRecoveryCode, encodeRecoveryCode } from "../crypto/recoveryCode";
 import { fromBase64Url, toBase64Url } from "./encoding";
 import { ApiError, postJson } from "./http";
+import { passwordStep } from "./password";
 import { Session, type Role } from "./session";
 
 const KEY_STRETCHING = "memory-constrained";
@@ -85,8 +84,7 @@ export async function signUp(
   username: string,
   password: string,
 ): Promise<NewRecoveryCode> {
-  await opaque.ready;
-  const { clientRegistrationState, registrationRequest } = opaque.client.startRegistration({
+  const { clientRegistrationState, registrationRequest } = await passwordStep("startRegistration", {
     password,
   });
   const started = await postJson<{
@@ -94,7 +92,7 @@ export async function signUp(
     username: string;
     registrationResponse: string;
   }>("/signup/start", { inviteToken, username, registrationRequest });
-  const { registrationRecord, exportKey } = opaque.client.finishRegistration({
+  const { registrationRecord, exportKey } = await passwordStep("finishRegistration", {
     clientRegistrationState,
     registrationResponse: started.registrationResponse,
     password,
@@ -123,13 +121,12 @@ export async function signUp(
 }
 
 export async function logIn(username: string, password: string): Promise<Session> {
-  await opaque.ready;
-  const { clientLoginState, startLoginRequest } = opaque.client.startLogin({ password });
+  const { clientLoginState, startLoginRequest } = await passwordStep("startLogin", { password });
   const { loginId, loginResponse } = await postJson<{ loginId: string; loginResponse: string }>(
     "/login/start",
     { username, loginRequest: startLoginRequest },
   );
-  const result = opaque.client.finishLogin({
+  const result = await passwordStep("finishLogin", {
     clientLoginState,
     loginResponse,
     password,
@@ -179,15 +176,14 @@ export async function recover(
   );
 
   return async (newPassword) => {
-    await opaque.ready;
-    const { clientRegistrationState, registrationRequest } = opaque.client.startRegistration({
+      const { clientRegistrationState, registrationRequest } = await passwordStep("startRegistration", {
       password: newPassword,
     });
     const { registrationResponse } = await postJson<{ registrationResponse: string }>(
       "/recovery/password",
       { recoveryToken, registrationRequest },
     );
-    const { registrationRecord, exportKey } = opaque.client.finishRegistration({
+    const { registrationRecord, exportKey } = await passwordStep("finishRegistration", {
       clientRegistrationState,
       registrationResponse,
       password: newPassword,

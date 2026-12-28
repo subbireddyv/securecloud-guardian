@@ -58,9 +58,9 @@ async function withRetries<T>(request: () => Promise<T>): Promise<T> {
 }
 
 /** Sends the same bytes on every try. A chunk is never encrypted again. */
-export async function putBytes(path: string, body: Bytes): Promise<void> {
+export async function putBytes<T>(path: string, body: Bytes): Promise<T> {
   const headers = { "Content-Type": "application/octet-stream" };
-  await withRetries(() => send("PUT", path, { headers, body }));
+  return withRetries(async () => (await (await send("PUT", path, { headers, body })).json()) as T);
 }
 
 export async function getBytes(path: string): Promise<Bytes> {

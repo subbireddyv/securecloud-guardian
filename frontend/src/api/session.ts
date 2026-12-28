@@ -21,7 +21,7 @@ interface FileEntry {
   senderId: string;
   senderUsername: string;
   senderPublicKey: string;
-  needsRepair: boolean;
+  missingPieces: string[][];
 }
 
 export interface ListedFile {
@@ -29,7 +29,9 @@ export interface ListedFile {
   createdAt: string;
   senderId: string;
   senderUsername: string;
-  needsRepair: boolean;
+  size: number;
+  /** The nodes that lack a piece, once for each different case among the chunks. */
+  missingPieces: string[][];
   /**
    * Missing if the entry was changed or was not meant for this user. The name in the
    * details is certain only after a download, which also checks the file hash.
@@ -64,6 +66,16 @@ export interface AuditEntry {
 
 export type Progress = (doneChunks: number, totalChunks: number) => void;
 
+export interface UploadProgress {
+  chunks: number;
+  /** Chunks that this browser has encrypted. */
+  locked: number;
+  /** Chunks that the server has split and stored. */
+  stored: number;
+  /** Pieces that each node has confirmed. */
+  piecesOn: Readonly<Record<string, number>>;
+}
+
 /** A logged-in user. The private key lives only in this object and is lost on a refresh. */
 export class Session {
   readonly userId: string;
@@ -82,16 +94,27 @@ export class Session {
     await postJson("/logout");
   }
 
-  async upload(file: Blob, name: string, onProgress?: Progress): Promise<string> {
+  async upload(
+    file: Blob,
+    name: string,
+    onProgress?: (progress: UploadProgress) => void,
+  ): Promise<string> {
     const { uploadId, fileId } = await postJson<{ uploadId: string; fileId: string }>("/uploads", {
       size: file.size,
     });
     const encryptor = await FileEncryptor.create(file, name, fileId);
-    for (let number = 0; number < encryptor.chunks; number += 1) {
+    const { chunks } = encryptor;
+    const piecesOn: Record<string, number> = {};
+    for (let number = 0; number < chunks; number += 1) {
       const chunk = await encryptor.nextChunk();
       if (!chunk) throw new Error("The file ended too early");
-      await putBytes(`/uploads/${uploadId}/chunks/${String(number)}`, chunk);
-      onProgress?.(number + 1, encryptor.chunks);
+      onProgress?.({ chunks, locked: number + 1, stored: number, piecesOn: { ...piecesOn } });
+      const { storedOn } = await putBytes<{ storedOn: string[] }>(
+        `/uploads/${uploadId}/chunks/${String(number)}`,
+        chunk,
+      );
+      for (const node of storedOn) piecesOn[node] = (piecesOn[node] ?? 0) + 1;
+      onProgress?.({ chunks, locked: number + 1, stored: number + 1, piecesOn: { ...piecesOn } });
     }
     const access = await encryptor.finish();
     const self = { senderId: this.userId, receiverId: this.userId };
@@ -110,8 +133,9 @@ export class Session {
   }
 
   async #open(entry: FileEntry): Promise<ListedFile> {
-    const { id, createdAt, senderId, senderUsername, needsRepair, encryptedDetails } = entry;
-    const listed = { id, createdAt, senderId, senderUsername, needsRepair };
+    const { id, createdAt, senderId, senderUsername, size, missingPieces } = entry;
+    const { encryptedDetails } = entry;
+    const listed = { id, createdAt, senderId, senderUsername, size, missingPieces };
     try {
       const access = await openFileKey(
         fromBase64Url(entry.wrappedKey),

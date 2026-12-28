@@ -155,3 +155,23 @@ when they are opened. The hash check covers that. A format without code would ne
 The backend can read every table, and scikit-learn brings a lot of code. In its own container, with a
 small database role and no internet, a mistake there cannot reach files or keys. The app also keeps
 working if it stops. The cost is one more container, with a limit of 384 MiB of memory.
+
+## Demo: a pretend server behind the real pages
+
+The demo answers the website's own requests inside the page. So visitors use the real pages and the
+real encryption, and the website needs no switches for a demo. The cost is a second, small version of
+the server rules in TypeScript, which has to follow the backend.
+
+## Demo: `@digitaldefiance/reed-solomon-erasure.wasm`
+
+`pyeclib` does not run in a browser. This package 1.0.5 is the WebAssembly build of a Rust library for
+Reed-Solomon codes. It has an MIT licence, no dependencies, and loads nothing except its own file. The
+other choices were from 2019 or GPL. It is young and little used, and I found no review of it. That is
+acceptable here, because it only splits data that is already encrypted, and only in the demo. Our tests
+rebuild files from all 10 choices of three pieces. The real website does not contain it.
+
+## GitHub Actions run on Linux with the same containers
+
+`scripts/check.ps1` needs Windows. The workflows start the same Compose files with plain commands, but
+leave out the 512 MiB file, the steps with stopped nodes and the final activity test, because they are
+slow or need much memory. The script on Windows stays the complete check.

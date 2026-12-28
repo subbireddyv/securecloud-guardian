@@ -1,8 +1,7 @@
 # Design
 
 This describes how the app works. All of it is built: the services, the encryption and
-key code, the API, the storage nodes and the website. A separate set of attack tests and
-speed measurements comes later.
+key code, the API, the storage nodes and the website. A separate set of attack tests comes later.
 
 ## Services
 
@@ -474,8 +473,9 @@ not that it was completed.
 
 ## Activity warnings
 
-The `activity` service compares what each user does with their own past and writes a warning
-for the admins if it is very unusual. How the score is made, the tests and the results are in
+The `activity` service writes a warning for the admins if a user passes the limit of a simple rule,
+such as many downloads in 10 minutes. A machine learning model compares the same activity with the
+user's own past and says if it agrees. How the score is made, the tests and the results are in
 [Activity warnings](activity-warnings.md).
 
 The service only warns. It has no way to change a user, a session or a file.
@@ -486,8 +486,9 @@ login counts for the account that somebody tried to open. The view leaves out fa
 unknown names. There are no usernames, file IDs, file names or keys in it. The view
 `activity_history` says which users have enough activity.
 
-**What it can write.** It can add a row to `activity_warnings` with the user, time, score and
-reason, and read back the first three. It cannot change, close or delete one. In
+**What it can write.** It can add a row to `activity_warnings` with the user, time, score, what found
+it and the reason. While a warning is open, it can raise it, so one event stays one warning. A trigger
+in the database refuses any change to a closed warning. It cannot close or delete one. In
 `activity_service` it can update two times: up to when it has checked, and when it last ran. The
 page needs the second one to say that the service is stopped.
 
@@ -502,7 +503,8 @@ A warning and the progress are saved in one transaction, so a crash neither lose
 warning. If the service has not finished a check for 5 minutes, the page says that it is not
 running. `GET /api/health/ready` does not depend on it.
 
-An admin closes a warning with "Looks fine", or with "Mark as handled" after a review. Both are
+An admin closes a warning with "Looks fine", or with "Mark as handled" after a review. The request
+holds the score that the admin saw. If the warning was raised since then, it stays open. Both are
 recorded in the audit log and change nothing for the user. The review shows the latest entries of
 the audit log for that user.
 
@@ -582,6 +584,6 @@ see the admin pages and users see their files.
 | `pieces` | File, chunk number, node, SHA-256, whether the node has stored it |
 | `file_keys` | File, sender, receiver, wrapped key |
 | `audit_log` | Time, actor, action, target, details |
-| `activity_warnings` | User, end of the window, score, reason, state, who closed it and when |
+| `activity_warnings` | User, end of the window, score, what found it, reason, state, who closed it and when |
 | `activity_service` | One row: checked up to, last check |
 | `activity_events`, `activity_history` | Views for the activity service, not tables |

@@ -101,18 +101,19 @@ Losing it loses every wrapped key, and so every file.
 **Visible information.** The server sees user names, file sizes, times, and who
 shares with whom. The activity warnings use this information, so they need no new data.
 
-**An attacker who goes slowly.** The activity warnings compare users with their own past. Somebody
-who copies a few files a day, at the usual hours, stays below the warning level. After some weeks
-this even becomes the new "usual". In the test with simulated users, most slow copying and almost
-all activity at odd hours was missed. The results are in
+**An attacker who goes slowly.** The activity warnings start with fixed limits, which anybody can
+read in the code. Somebody who copies a few files a day stays below them. In the tests with simulated
+users, most slow copying, most slow password guessing and almost all activity at odd hours were
+missed. The results are in
 [Activity warnings](activity-warnings.md). No warning does not mean that an account is safe.
 
-**Other gaps in the activity warnings.** New users are not checked. Most warnings in the test were
-false, so an admin may stop reading them. Somebody can cause false warnings about another user by
+**Other gaps in the activity warnings.** The model does not check new users, only the rules do. Most
+warnings in the tests were false, so an admin may stop reading them. Somebody can cause false warnings about another user by
 typing wrong passwords for that name. An admin can close a warning about themselves, but the audit
 log records it. If the service is stopped, there are no warnings, and the page says so.
 
-**A hacked activity service.** It can write false warnings or none at all. The page shows its text
+**A hacked activity service.** It can write false warnings, raise or lower open ones, or write none at
+all. The page shows its text
 as plain text. It also sees when each user ID is active and how much data it moves.
 
 **A changed audit log.** The database owner or administrator can still edit it.

@@ -132,10 +132,13 @@ There are no real examples of attacks to learn from, and an Isolation Forest doe
 It comes from scikit-learn, which is maintained and has a BSD licence. Each number is compared with
 the user's own past, so one model works for quiet and busy users.
 
-In the final test with simulated users, simple fixed rules did better overall. The page and the
-documents say so. The model stays because it is the feature that was planned, and the results are
-published as they are. Adding the rules next to it would be the best next step. It was not done after the
-final test, because that would need a new test with new seeds.
+In the first test with simulated users, simple fixed rules did better overall. In a second test, the
+rules and the model together were not better than the rules alone. What counts as better was written
+down before the test. So the rules start the warnings, and the model only says if it agrees. There is
+no third test: with more attempts, one of them would look good just by luck.
+
+The model stays as a second opinion. It costs little and tells the admin if the activity is also
+unusual for this user. The rule for 7 days was tested only together with the model, so it is not used.
 
 ## New packages, only in the activity service
 

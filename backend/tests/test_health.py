@@ -4,11 +4,12 @@ from collections.abc import Mapping
 import anyio
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.config import NODE_NAMES
 from app.health import Check, http_check
-from app.main import create_app
+from app.main import health_router
 
 SECRET_DETAIL = "password=hunter2 host=10.0.0.5"
 
@@ -27,7 +28,9 @@ async def hangs() -> None:
 
 def client_with(broken: Mapping[str, Check], timeout_seconds: float = 1.0) -> TestClient:
     checks: dict[str, Check] = dict.fromkeys(("database", "auth", *NODE_NAMES), passes)
-    return TestClient(create_app({**checks, **broken}, timeout_seconds))
+    app = FastAPI()
+    app.include_router(health_router({**checks, **broken}, timeout_seconds))
+    return TestClient(app)
 
 
 def test_live_does_not_depend_on_other_services() -> None:

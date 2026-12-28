@@ -14,22 +14,40 @@ function Invoke-Step([scriptblock]$Command) {
     if ($LASTEXITCODE -ne 0) { throw "This step failed: $Command" }
 }
 
-function Invoke-Speed([string]$Tag, [string]$Label = "none") {
-    Write-Host "`n== $Tag $Label" -ForegroundColor Cyan
-    Invoke-Step { Invoke-Compose run --rm -T --no-deps -e "`"LABEL=$Label`"" browser-check npx playwright test speed --grep "@$Tag\b" }
+function Invoke-Speed([string]$Step, [string]$Label) {
+    Write-Host "`n== $Step $Label" -ForegroundColor Cyan
+    $quoted = if ($Label) { "`"$Label`"" }
+    Invoke-Step { Invoke-Compose run --rm -T --no-deps browser-check node speed.ts $Step $quoted }
+}
+
+# nginx lets only 6 chunks through at once. The website sends a refused one again after a pause.
+function Get-RefusedCount { @((Invoke-Compose logs --no-color web) -match "limiting connections").Count }
+
+# How busy the other programs are: those in Docker, and the whole computer.
+function Get-Load {
+    $containers = @(docker stats --no-stream --format "{{.CPUPerc}}" | ForEach-Object { [double]$_.TrimEnd("%") })
+    $computer = 1..5 | ForEach-Object { Start-Sleep 1; (Get-CimInstance Win32_Processor | Select-Object -First 1).LoadPercentage }
+    [ordered]@{
+        other_containers = $containers.Count
+        other_containers_cpu_percent_of_one_core = [math]::Round(($containers | Measure-Object -Sum).Sum, 1)
+        computer_cpu_percent = [math]::Round(($computer | Measure-Object -Average).Average)
+    }
 }
 
 try {
     Invoke-Step { Invoke-Compose build web backend auth activity node1 migrate browser-check }
     Invoke-Step { Invoke-Compose down -v }
-    # What the other programs in Docker use, before anything starts.
-    $others = @(docker stats --no-stream --format "{{.CPUPerc}}" | ForEach-Object { [double]$_.TrimEnd("%") })
+    $before = Get-Load
     Invoke-Step { Invoke-Compose up -d --wait @app }
-    $env:ADMIN_INVITE = Invoke-Compose exec -T backend python -m app.cli invite-admin | Select-Object -Last 1
 
     Invoke-Speed "setup"
     Invoke-Speed "sizes"
-    Invoke-Speed "users"
+    $refused = [ordered]@{}
+    foreach ($users in 1, 5, 10) {
+        $earlier = Get-RefusedCount
+        Invoke-Speed "users" $users
+        $refused["$users users"] = (Get-RefusedCount) - $earlier
+    }
 
     Invoke-Speed "keep"
     Invoke-Speed "kept" "100 MiB, all nodes up, before"
@@ -72,8 +90,7 @@ try {
         windows = "$($windows.Caption) $($windows.Version)"
         docker = docker version --format "{{.Server.Version}}"
         docker_memory_gib = [math]::Round([long](docker info --format "{{.MemTotal}}") / 1GB, 1)
-        other_containers = $others.Count
-        other_containers_cpu_percent_of_one_core = [math]::Round(($others | Measure-Object -Sum).Sum, 1)
+        before_the_start = $before
     }
     # Joined as text, because Windows PowerShell changes nested lists when it converts them.
     $json = @"
@@ -81,6 +98,7 @@ try {
 "note": "Everything ran on one computer, also the browsers and all five nodes. There is no real network between them. Times are in milliseconds.",
 "about": $($about | ConvertTo-Json),
 "measured": $($measured -join "`n"),
+"chunks_refused_by_nginx_and_sent_again": $($refused | ConvertTo-Json),
 "repair_of_node3_with_500_MiB_of_files": $(ConvertTo-Json @($repairs))
 }
 "@

@@ -4,6 +4,7 @@ COPY --from=frontend package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY --from=frontend . .
 COPY client.ts e2e-client.ts
+COPY speed-page.ts e2e-speed.ts
 COPY client.vite.config.ts e2e.vite.config.ts
 RUN npx vite build --config e2e.vite.config.ts
 
@@ -13,5 +14,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts && install -d -o pwuser /state
 COPY . .
 COPY --from=client /client /client
+COPY speed.html /client/
 USER pwuser
 CMD ["npm", "test"]

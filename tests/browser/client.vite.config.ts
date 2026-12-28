@@ -7,6 +7,6 @@ export default defineConfig({
   build: {
     outDir: "/client",
     emptyOutDir: true,
-    lib: { entry: "e2e-client.ts", formats: ["es"], fileName: "client" },
+    lib: { entry: { client: "e2e-client.ts", speed: "e2e-speed.ts" }, formats: ["es"] },
   },
 });

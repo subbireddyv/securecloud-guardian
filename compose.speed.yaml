@@ -3,6 +3,8 @@
 services:
   web:
     ports: !reset []
+    # The measuring page. Only this copy of the app has it.
+    volumes: ["test-state:/usr/share/nginx/html/e2e:ro"]
   backend:
     environment:
       GUARDIAN_LOGIN_LIMIT: 1000/minute
@@ -11,7 +13,6 @@ services:
       GUARDIAN_GENERAL_LIMIT: 100000/minute
 
   browser-check:
-    environment: [ADMIN_INVITE]
     volumes: ["test-state:/state"]
     mem_limit: 4g
 

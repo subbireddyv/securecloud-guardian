@@ -6,6 +6,7 @@ import "./styles/base.css";
 import "./styles/beams.css";
 import "./styles/home.css";
 import "./styles/files.css";
+import "./styles/account.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The page has no root element");

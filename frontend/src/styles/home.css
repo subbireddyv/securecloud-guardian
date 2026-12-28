@@ -285,16 +285,20 @@
 
 .login form {
   display: grid;
-  gap: 0.5rem;
+  gap: 1rem;
   margin-top: 1.5rem;
 }
 
-.login label {
-  margin-top: 0.75rem;
+.login label,
+.form label,
+.find-person label {
   font-weight: 500;
 }
 
 .login input,
+.login textarea,
+.form input:not([type="radio"]),
+.text-field,
 .search {
   width: 100%;
   min-height: 2.875rem;
@@ -333,18 +337,18 @@
   cursor: pointer;
 }
 
-.password-field button[aria-pressed="true"],
 .password-field button:hover {
   background: var(--soft);
 }
 
-#password-note {
+.field-note {
   font-size: 0.875rem;
 }
 
-.login .button {
+.login form .button,
+.login-card > .button {
+  width: 100%;
   min-height: 3.25rem;
-  margin-top: 0.75rem;
 }
 
 @media (max-width: 48rem) {

@@ -33,4 +33,7 @@ export const TableRow = (props: ComponentProps<"tr">) => <tr role="row" {...prop
 
 export const TableRowHeader = (props: ComponentProps<"th">) => <th role="rowheader" scope="row" {...props} />;
 
-export const TableCell = (props: ComponentProps<"td">) => <td role="cell" {...props} />;
+/** The label is shown on narrow screens, where the row with the column names is hidden. */
+export const TableCell = ({ label, ...props }: ComponentProps<"td"> & { label?: string }) => (
+  <td role="cell" data-label={label} {...props} />
+);

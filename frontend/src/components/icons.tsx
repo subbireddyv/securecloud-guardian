@@ -62,3 +62,49 @@ export const MenuIcon = () => (
     <path d="M4 7h16M4 12h16M4 17h16" />
   </Icon>
 );
+
+export const PeopleIcon = () => (
+  <Icon>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.7 3.5 2.6 3.5 5.5" />
+  </Icon>
+);
+
+export const PersonIcon = () => (
+  <Icon>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 20.5c0-4.5 3.5-6.5 8-6.5s8 2 8 6.5" />
+  </Icon>
+);
+
+export const LogOutIcon = () => (
+  <Icon>
+    <path d="M10 4H4v16h6M9 12h12M16 7l5 5-5 5" />
+  </Icon>
+);
+
+export const OverviewIcon = () => (
+  <Icon>
+    <path d="M4 4h6v9H4zM14 4h6v5h-6zM14 13h6v7h-6zM4 17h6v3H4z" />
+  </Icon>
+);
+
+export const InviteIcon = () => (
+  <Icon>
+    <path d="M3 5h18v14H3zM3 6l9 7 9-7" />
+  </Icon>
+);
+
+export const LogIcon = () => (
+  <Icon>
+    <path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3" />
+  </Icon>
+);
+
+export const SettingsIcon = () => (
+  <Icon>
+    <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+    <circle cx="16" cy="7" r="2.5" />
+    <circle cx="8" cy="17" r="2.5" />
+  </Icon>
+);

@@ -61,6 +61,9 @@ export function HomePage({ health, checkedAt }: HomePageProps) {
           <Link className="button is-glowing" href="/files">
             Open my files
           </Link>
+          <Link className="button is-plain" href="/signup">
+            Create an account
+          </Link>
           <a className="button is-plain" href="#how">
             See how it works
           </a>

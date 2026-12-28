@@ -27,8 +27,8 @@ export function Header({ onHome, loggedIn, theme, onThemeChange }: HeaderProps) 
         )}
         <ThemeButton theme={theme} onThemeChange={onThemeChange} />
         {onHome && (
-          <Link className="button is-contrast" href="/files">
-            {loggedIn ? "My files" : "Log in"}
+          <Link className="button is-contrast" href="/login">
+            {loggedIn ? "Open the app" : "Log in"}
           </Link>
         )}
       </nav>

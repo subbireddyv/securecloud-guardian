@@ -11,10 +11,35 @@ export function formatSize(bytes: number): string {
   return `${value.toFixed(value < 10 ? 1 : 0)} ${UNITS[unit] ?? ""}`;
 }
 
+const LARGE_FILE = 100 * 1024 * 1024;
+
+/** The browser needs a lot of memory for such a file, so the page asks first. */
+export function isLarge(bytes: number): boolean {
+  return bytes > LARGE_FILE;
+}
+
 const DATE = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+const EXACT_DATE = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "medium" });
+
+/** With seconds, for the audit log. */
+export function formatExactDate(iso: string): string {
+  return EXACT_DATE.format(new Date(iso));
+}
 
 export function formatDate(iso: string): string {
   return DATE.format(new Date(iso));
+}
+
+const GIGABYTE = 1024 ** 3;
+
+/** For the fields where an admin types a limit. */
+export function toGigabytes(bytes: number): number {
+  return Math.round((bytes / GIGABYTE) * 1000) / 1000;
+}
+
+export function fromGigabytes(value: number): number {
+  return Math.round(value * GIGABYTE);
 }
 
 export function count(number: number, what: string): string {

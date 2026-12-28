@@ -7,7 +7,7 @@ import pytest
 from app.features import measure
 from app.model import MODEL_FILE, Model, WrongModelError, load_model
 from app.reasons import explain
-from tests.helpers import NOW, add, user_with_a_past
+from tests.unit.helpers import NOW, add, user_with_a_past
 
 
 @pytest.fixture(scope="module")

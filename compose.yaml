@@ -84,9 +84,26 @@ services:
       start_period: 20s
       start_interval: 1s
 
+  # Warns the admin about unusual activity. Nothing else depends on it.
+  activity:
+    <<: *hardened
+    build: { context: activity, target: run }
+    image: securecloud-guardian/activity
+    networks: [activity]
+    volumes: ["activity-secrets:/secrets:ro"]
+    mem_limit: 384m
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.healthcheck"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      start_interval: 1s
+
   db:
-    image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
-    networks: [database]
+    image: &postgres postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    networks: [database, activity]
     environment:
       POSTGRES_PASSWORD_FILE: /secrets/admin_password
     volumes:
@@ -135,11 +152,28 @@ services:
       - migrate-secrets:/out/migrate
       - backend-secrets:/out/backend
       - auth-secrets:/out/auth
+      - activity-secrets:/out/activity
       - node1-secrets:/out/node1
       - node2-secrets:/out/node2
       - node3-secrets:/out/node3
       - node4-secrets:/out/node4
       - node5-secrets:/out/node5
+
+  # Creates the role of the activity service if it is missing, then exits.
+  db-roles:
+    image: *postgres
+    <<: *hardened
+    user: "999"
+    command:
+      - sh
+      - -c
+      - PGPASSWORD="$$(cat /secrets/admin_password)" exec psql -q -h db -U postgres -f /roles.sql
+    networks: [database]
+    volumes:
+      - db-secrets:/secrets:ro
+      - ./backend/db/02-activity-role.sql:/roles.sql:ro
+    depends_on:
+      db: { condition: service_healthy }
 
   # Updates the tables as the owner role, then exits.
   migrate:
@@ -150,7 +184,7 @@ services:
     networks: [database]
     volumes: ["migrate-secrets:/secrets:ro"]
     depends_on:
-      db: { condition: service_healthy }
+      db-roles: { condition: service_completed_successfully }
 
   # Test containers. scripts/check.ps1 starts them next to a separate copy of the app.
   backend-check:
@@ -159,6 +193,13 @@ services:
     profiles: [check]
     networks: [database, login, nodes]
     volumes: ["backend-secrets:/secrets:ro"]
+
+  activity-check:
+    <<: *hardened
+    build: { context: activity, target: check }
+    profiles: [check]
+    networks: [activity]
+    volumes: ["activity-secrets:/secrets:ro"]
 
   storage-node-check:
     build: { context: storage-node, target: check }
@@ -194,6 +235,7 @@ networks:
   public:
   api: { internal: true }
   database: { internal: true }
+  activity: { internal: true }
   login: { internal: true }
   nodes: { internal: true }
 
@@ -208,6 +250,7 @@ volumes:
   migrate-secrets:
   backend-secrets:
   auth-secrets:
+  activity-secrets:
   node1-secrets:
   node2-secrets:
   node3-secrets:

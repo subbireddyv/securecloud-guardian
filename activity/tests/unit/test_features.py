@@ -1,7 +1,7 @@
 import numpy as np
 
 from app.features import BINS_PER_DAY, FEATURES, measure, to_matrix
-from tests.helpers import NOW, add, user_with_a_past
+from tests.unit.helpers import NOW, add, user_with_a_past
 
 
 def feature(name: str, values: np.ndarray) -> float:
@@ -44,10 +44,12 @@ def test_each_user_is_compared_with_their_own_past() -> None:
 def test_the_last_24_hours_are_not_part_of_what_is_usual() -> None:
     matrix = user_with_a_past()
     before = measure(matrix, NOW, 0)
-    add(matrix, NOW - BINS_PER_DAY + 1, "download", 500)
+    for row in range(NOW - BINS_PER_DAY + 1, NOW):
+        add(matrix, row, "download", 500)
     after = measure(matrix, NOW, 0)
     assert after.now_usual.tolist() == before.now_usual.tolist()
-    assert after.day[3] == before.day[3] + 500
+    assert after.day_usual.tolist() == before.day_usual.tolist()
+    assert after.day[3] == before.day[3] + 500 * (BINS_PER_DAY - 1)
 
 
 def test_another_time_of_day_stands_out() -> None:

@@ -16,7 +16,8 @@ export class FileDecryptor {
   readonly #contentKey: CryptoKey;
   readonly #encryptedDetails: Bytes;
   readonly #details: FileDetails;
-  readonly #plaintext: Bytes[] = [];
+  // Blobs, so the browser can move large files out of the page's memory.
+  readonly #plaintext: Blob[] = [];
   readonly #chunkHashes: Bytes[] = [];
   #nextIndex = 0;
 
@@ -52,7 +53,7 @@ export class FileDecryptor {
     const own = encrypted.slice();
     const plaintext = await decryptChunk(this.#contentKey, this.#access.fileId, index, total, own);
     this.#chunkHashes[index] = await sha256(own);
-    this.#plaintext[index] = plaintext;
+    this.#plaintext[index] = new Blob([plaintext]);
   }
 
   async finish(): Promise<DecryptedFile> {

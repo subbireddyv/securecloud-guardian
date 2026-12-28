@@ -3,12 +3,14 @@ import { FileDecryptor, type DecryptedFile } from "../crypto/fileDecryptor";
 import { FileEncryptor } from "../crypto/fileEncryptor";
 import { decryptDetails, type FileDetails } from "../crypto/fileFormat";
 import { openFileKey, wrapFileKey, type FileAccess } from "../crypto/fileKey";
-import { fingerprint, importPublicKey } from "../crypto/keyPair";
+import { exportPublicKey, fingerprint, importPublicKey } from "../crypto/keyPair";
 import { deriveAesKey } from "../crypto/keys";
+import { AdminApi } from "./admin";
 import { fromBase64Url, toBase64Url } from "./encoding";
-import { getBytes, getJson, postJson, putBytes, remove } from "./http";
+import { ApiError, getBytes, getJson, postJson, putBytes, remove } from "./http";
+import { KnownKeys, type PersonKey } from "./knownKeys";
 
-export type Role = "admin" | "sender" | "receiver";
+export type Role = "admin" | "user";
 
 interface FileEntry {
   id: string;
@@ -22,16 +24,18 @@ interface FileEntry {
   senderUsername: string;
   senderPublicKey: string;
   missingPieces: string[][];
+  sharedWith: string[];
 }
 
 export interface ListedFile {
   id: string;
   createdAt: string;
-  senderId: string;
-  senderUsername: string;
+  sender: PersonKey;
   size: number;
   /** The nodes that lack a piece, once for each different case among the chunks. */
   missingPieces: string[][];
+  /** The other people with access. Empty for a file of somebody else. */
+  sharedWith: string[];
   /**
    * Missing if the entry was changed or was not meant for this user. The name in the
    * details is certain only after a download, which also checks the file hash.
@@ -39,29 +43,17 @@ export interface ListedFile {
   opened?: { access: FileAccess; details: FileDetails; encryptedDetails: string };
 }
 
-export interface Receiver {
+export interface Share {
   userId: string;
   username: string;
-  publicKey: CryptoKey;
-  /** The two people should compare this outside the app. */
-  fingerprint: string;
-}
-
-export interface UserSummary {
-  id: string;
-  username: string;
-  role: Role;
-  state: "pending" | "active" | "disabled";
   createdAt: string;
 }
 
-export interface AuditEntry {
-  id: number;
-  occurredAt: string;
-  actorId: string | null;
-  action: string;
-  targetId: string | null;
-  details: Record<string, string | number>;
+export interface Account {
+  userId: string;
+  createdAt: string;
+  usedBytes: number;
+  limitBytes: number;
 }
 
 export type Progress = (doneChunks: number, totalChunks: number) => void;
@@ -76,66 +68,170 @@ export interface UploadProgress {
   piecesOn: Readonly<Record<string, number>>;
 }
 
-/** A logged-in user. The private key lives only in this object and is lost on a refresh. */
+interface SessionInfo {
+  userId: string;
+  username: string;
+  role: Role;
+  sessionSeconds: number;
+}
+
+interface SessionKeys {
+  keyPair: CryptoKeyPair;
+  knownKeysKey: CryptoKey;
+}
+
+/** For the two people to compare outside the app. */
+export function fingerprintOf({ publicKey }: PersonKey): Promise<string> {
+  return importPublicKey(fromBase64Url(publicKey)).then(fingerprint);
+}
+
+/** A logged-in user. The keys live only in this object and are lost on a refresh. */
 export class Session {
   readonly userId: string;
   readonly username: string;
   readonly role: Role;
-  readonly #keyPair: CryptoKeyPair;
+  /** The server ends the session at this time. In milliseconds, as from Date.now(). */
+  readonly endsAt: number;
+  readonly knownKeys: KnownKeys;
+  readonly admin: AdminApi;
+  readonly #closed = new AbortController();
+  readonly #openUploads = new Set<string>();
+  #keyPair: CryptoKeyPair | undefined;
 
-  constructor(userId: string, username: string, role: Role, keyPair: CryptoKeyPair) {
+  constructor({ userId, username, role, sessionSeconds }: SessionInfo, keys: SessionKeys) {
     this.userId = userId;
     this.username = username;
     this.role = role;
-    this.#keyPair = keyPair;
+    this.endsAt = Date.now() + sessionSeconds * 1000;
+    this.#keyPair = keys.keyPair;
+    this.knownKeys = new KnownKeys(userId, keys.knownKeysKey, this.closed);
+    this.admin = new AdminApi(this.closed);
   }
 
+  /** Aborted when the session is closed. */
+  get closed(): AbortSignal {
+    return this.#closed.signal;
+  }
+
+  /** Stops every request and forgets the keys. The session cannot be used again. */
+  close(): void {
+    this.#closed.abort();
+    this.#keyPair = undefined;
+  }
+
+  #requireKeyPair(): CryptoKeyPair {
+    this.closed.throwIfAborted();
+    if (!this.#keyPair) throw new Error("The session is closed");
+    return this.#keyPair;
+  }
+
+  /** Closes the session here even if the server does not answer. */
   async logOut(): Promise<void> {
+    this.close();
     await postJson("/logout");
   }
 
+  account(): Promise<Account> {
+    return getJson("/account", this.closed);
+  }
+
+  /** This user's own key, for the page where they read their fingerprint to somebody. */
+  async ownKey(): Promise<PersonKey> {
+    const { userId, username } = this;
+    const publicKey = toBase64Url(await exportPublicKey(this.#requireKeyPair().publicKey));
+    return { userId, username, publicKey };
+  }
+
+  /** If this fails or is stopped, the server removes the upload and frees its space. */
   async upload(
     file: Blob,
     name: string,
     onProgress?: (progress: UploadProgress) => void,
+    stop?: AbortSignal,
   ): Promise<string> {
+    const signal = AbortSignal.any([this.closed, ...(stop ? [stop] : [])]);
+    signal.throwIfAborted();
+    // Without the signal. If this request were cut off, nobody would know the ID to remove.
     const { uploadId, fileId } = await postJson<{ uploadId: string; fileId: string }>("/uploads", {
       size: file.size,
     });
+    const path = `/uploads/${uploadId}`;
+    this.#openUploads.add(path);
+    try {
+      await this.#sendFile(file, name, path, fileId, signal, onProgress);
+    } catch (error) {
+      if (!(await this.#cancelUpload(path))) throw error;
+    } finally {
+      this.#openUploads.delete(path);
+    }
+    return fileId;
+  }
+
+  /** For the moment when the page is closed. The browser still sends these requests. */
+  abandonUploads(): void {
+    for (const path of this.#openUploads) void this.#cancelUpload(path);
+  }
+
+  /** Returns true if the file was already saved, for example if only the last reply was lost. */
+  async #cancelUpload(path: string): Promise<boolean> {
+    try {
+      await remove(path, { keepalive: true });
+    } catch (error) {
+      return error instanceof ApiError && error.code === "upload_finished";
+    }
+    return false;
+  }
+
+  async #sendFile(
+    file: Blob,
+    name: string,
+    path: string,
+    fileId: string,
+    signal: AbortSignal,
+    onProgress?: (progress: UploadProgress) => void,
+  ): Promise<void> {
     const encryptor = await FileEncryptor.create(file, name, fileId);
     const { chunks } = encryptor;
     const piecesOn: Record<string, number> = {};
     for (let number = 0; number < chunks; number += 1) {
+      signal.throwIfAborted();
       const chunk = await encryptor.nextChunk();
       if (!chunk) throw new Error("The file ended too early");
       onProgress?.({ chunks, locked: number + 1, stored: number, piecesOn: { ...piecesOn } });
       const { storedOn } = await putBytes<{ storedOn: string[] }>(
-        `/uploads/${uploadId}/chunks/${String(number)}`,
+        `${path}/chunks/${String(number)}`,
         chunk,
+        signal,
       );
       for (const node of storedOn) piecesOn[node] = (piecesOn[node] ?? 0) + 1;
       onProgress?.({ chunks, locked: number + 1, stored: number + 1, piecesOn: { ...piecesOn } });
     }
     const access = await encryptor.finish();
     const self = { senderId: this.userId, receiverId: this.userId };
-    const wrappedKey = await wrapFileKey(access, self, this.#keyPair, this.#keyPair.publicKey);
-    await postJson(`/uploads/${uploadId}/finish`, {
+    const keyPair = this.#requireKeyPair();
+    const wrappedKey = await wrapFileKey(access, self, keyPair, keyPair.publicKey);
+    const body = {
       encryptedDetails: toBase64Url(encryptor.encryptedDetails),
       fileHash: toBase64Url(access.fileHash),
       wrappedKey: toBase64Url(wrappedKey),
-    });
-    return fileId;
+    };
+    await postJson(`${path}/finish`, body, signal);
   }
 
   async listFiles(): Promise<ListedFile[]> {
-    const entries = await getJson<FileEntry[]>("/files");
+    const entries = await getJson<FileEntry[]>("/files", this.closed);
     return Promise.all(entries.map((entry) => this.#open(entry)));
   }
 
   async #open(entry: FileEntry): Promise<ListedFile> {
-    const { id, createdAt, senderId, senderUsername, size, missingPieces } = entry;
-    const { encryptedDetails } = entry;
-    const listed = { id, createdAt, senderId, senderUsername, size, missingPieces };
+    const { id, createdAt, senderId, size, missingPieces, sharedWith, encryptedDetails } = entry;
+    const sender = {
+      userId: senderId,
+      username: entry.senderUsername,
+      publicKey: entry.senderPublicKey,
+    };
+    const listed = { id, createdAt, sender, size, missingPieces, sharedWith };
+    const keyPair = this.#requireKeyPair();
     try {
       const access = await openFileKey(
         fromBase64Url(entry.wrappedKey),
@@ -143,9 +239,9 @@ export class Session {
         { senderId, receiverId: this.userId },
         // The user's own key comes from the private key, never from the server.
         senderId === this.userId
-          ? this.#keyPair.publicKey
+          ? keyPair.publicKey
           : await importPublicKey(fromBase64Url(entry.senderPublicKey)),
-        this.#keyPair,
+        keyPair,
         fromBase64Url(entry.fileHash),
       );
       const detailsKey = await deriveAesKey(access.fileKey, "file-details", id);
@@ -161,38 +257,39 @@ export class Session {
     const { access, details, encryptedDetails } = this.#requireOpened(file);
     const decryptor = await FileDecryptor.create(access, fromBase64Url(encryptedDetails));
     for (let number = 0; number < details.chunks; number += 1) {
-      await decryptor.addChunk(await getBytes(`/files/${file.id}/chunks/${String(number)}`));
+      const path = `/files/${file.id}/chunks/${String(number)}`;
+      await decryptor.addChunk(await getBytes(path, this.closed));
       onProgress?.(number + 1, details.chunks);
     }
-    return decryptor.finish();
+    const decrypted = await decryptor.finish();
+    this.closed.throwIfAborted();
+    return decrypted;
   }
 
-  async deleteFile(fileId: string): Promise<void> {
-    await remove(`/files/${fileId}`);
+  deleteFile(fileId: string): Promise<void> {
+    return remove(`/files/${fileId}`, { signal: this.closed });
   }
 
-  async findReceiver(username: string): Promise<Receiver> {
-    const found = await getJson<{ userId: string; username: string; publicKey: string }>(
-      `/receivers/${encodeURIComponent(username)}`,
-    );
-    const publicKey = await importPublicKey(fromBase64Url(found.publicKey));
-    return {
-      userId: found.userId,
-      username: found.username,
-      publicKey,
-      fingerprint: await fingerprint(publicKey),
-    };
+  /** Finds one person by their exact username. There is no way to list users. */
+  findPerson(username: string): Promise<PersonKey> {
+    return getJson(`/receivers/${encodeURIComponent(username)}`, this.closed);
   }
 
-  /** Shares with the hash that opened this user's own copy, not one from the server. */
-  async share(file: ListedFile, receiver: Receiver): Promise<void> {
+  /**
+   * Shares with the hash that opened this user's own copy, not one from the server.
+   * Stops with a KeyChangedError if the person's key is not the one seen before.
+   */
+  async share(file: ListedFile, person: PersonKey): Promise<void> {
     const { access } = this.#requireOpened(file);
-    const parties = { senderId: this.userId, receiverId: receiver.userId };
-    const wrappedKey = await wrapFileKey(access, parties, this.#keyPair, receiver.publicKey);
-    await postJson(`/files/${file.id}/shares`, {
-      receiverId: receiver.userId,
-      wrappedKey: toBase64Url(wrappedKey),
-    });
+    await this.knownKeys.remember(person);
+    const parties = { senderId: this.userId, receiverId: person.userId };
+    const publicKey = await importPublicKey(fromBase64Url(person.publicKey));
+    const wrappedKey = await wrapFileKey(access, parties, this.#requireKeyPair(), publicKey);
+    await postJson(
+      `/files/${file.id}/shares`,
+      { receiverId: person.userId, wrappedKey: toBase64Url(wrappedKey) },
+      this.closed,
+    );
   }
 
   #requireOpened(file: ListedFile): NonNullable<ListedFile["opened"]> {
@@ -200,30 +297,11 @@ export class Session {
     return file.opened;
   }
 
-  async listShares(
-    fileId: string,
-  ): Promise<{ userId: string; username: string; createdAt: string }[]> {
-    return getJson(`/files/${fileId}/shares`);
+  listShares(fileId: string): Promise<Share[]> {
+    return getJson(`/files/${fileId}/shares`, this.closed);
   }
 
-  async removeShare(fileId: string, userId: string): Promise<void> {
-    await remove(`/files/${fileId}/shares/${userId}`);
-  }
-
-  async createInvite(role: Role): Promise<{ token: string; expiresAt: string }> {
-    return postJson("/invites", { role });
-  }
-
-  async listUsers(): Promise<UserSummary[]> {
-    return getJson("/users");
-  }
-
-  async disableUser(userId: string): Promise<void> {
-    await postJson(`/users/${userId}/disable`);
-  }
-
-  /** The newest entries first. Pass the last ID to get the next page. */
-  async readAuditLog(before?: number): Promise<AuditEntry[]> {
-    return getJson(before === undefined ? "/audit" : `/audit?before=${String(before)}`);
+  removeShare(fileId: string, userId: string): Promise<void> {
+    return remove(`/files/${fileId}/shares/${userId}`, { signal: this.closed });
   }
 }

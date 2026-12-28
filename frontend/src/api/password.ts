@@ -24,6 +24,14 @@ function startWorker(): Worker {
   return started;
 }
 
+/** Ends the worker, and with it the memory that held the password. */
+export function endPasswordSteps(): void {
+  if (waiting.size === 0) {
+    worker?.terminate();
+    worker = undefined;
+  }
+}
+
 /** Runs one step of the login library in the worker. */
 export async function passwordStep<Name extends keyof Actions>(
   action: Name,

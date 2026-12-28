@@ -1,12 +1,21 @@
-export { logIn, recover, signUp, type NewRecoveryCode } from "./account";
+export {
+  changePassword,
+  isSignUpOpen,
+  logIn,
+  recover,
+  signUp,
+  type NewRecoveryCode,
+} from "./account";
+export type { AppSettings, AuditEntry, InviteSummary, Overview, UserSummary } from "./admin";
 export { ApiError } from "./http";
+export { keyState, type KeyState, type KnownList, type PersonKey } from "./knownKeys";
+export { fingerprintOf } from "./session";
 export type {
-  AuditEntry,
+  Account,
   ListedFile,
   Progress,
-  Receiver,
   Role,
   Session,
+  Share,
   UploadProgress,
-  UserSummary,
 } from "./session";

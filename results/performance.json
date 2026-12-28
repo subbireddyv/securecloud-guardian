@@ -2,7 +2,7 @@
   "note": "Everything ran on one computer, also the browsers and all five nodes. There is no real network between them. Times are in milliseconds.",
   "about": {
     "date": "2026-12-28",
-    "commit": "b9e0136",
+    "commit": "7c3e6c1",
     "processor": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
     "processor_threads": 16,
     "memory_gib": 15.7,
@@ -12,10 +12,9 @@
     "docker_memory_gib": 7.6,
     "before_the_start": {
       "other_containers": 34,
-      "other_containers_cpu_percent_of_one_core": 19.4,
-      "computer_cpu_percent": 16
-    },
-    "commit_of_the_512_MiB_step": "e2239fa"
+      "other_containers_cpu_percent_of_one_core": 232.5,
+      "computer_cpu_percent": 14
+    }
   },
   "measured": {
     "browser": "Google Chrome for Testing 161.0.8219.4",
@@ -27,795 +26,778 @@
     "1 MiB": [
       [
         {
-          "upload": 55.900000005960464,
-          "download": 23.30000001192093
+          "upload": 84.30000001192093,
+          "download": 32.19999998807907
         }
       ],
       [
         {
-          "upload": 57.19999998807907,
-          "download": 24.400000005960464
+          "upload": 77.90000000596046,
+          "download": 30.899999976158142
         }
       ],
       [
         {
-          "upload": 55.599999994039536,
-          "download": 21.700000017881393
+          "upload": 78.89999997615814,
+          "download": 28.30000001192093
         }
       ],
       [
         {
-          "upload": 56.20000001788139,
-          "download": 23.599999994039536
+          "upload": 75.2999999821186,
+          "download": 26.599999994039536
         }
       ],
       [
         {
-          "upload": 60.400000005960464,
-          "download": 24.200000017881393
+          "upload": 85.7999999821186,
+          "download": 36.599999994039536
         }
       ],
       [
         {
-          "upload": 71.90000000596046,
-          "download": 37.29999998211861
+          "upload": 79.2999999821186,
+          "download": 26.80000001192093
         }
       ],
       [
         {
-          "upload": 53.79999998211861,
-          "download": 25.299999982118607
+          "upload": 77.40000000596046,
+          "download": 28.80000001192093
         }
       ],
       [
         {
-          "upload": 57.79999998211861,
-          "download": 26.30000001192093
-        }
-      ],
-      [
-        {
-          "upload": 63.80000001192093,
+          "upload": 90,
           "download": 29.099999994039536
         }
       ],
       [
         {
-          "upload": 59.69999998807907,
-          "download": 28.099999994039536
+          "upload": 89,
+          "download": 31.599999994039536
+        }
+      ],
+      [
+        {
+          "upload": 73.5,
+          "download": 29.099999994039536
         }
       ]
     ],
+    "memory of the browsers, sizes 1": {
+      "peak_mib": 375,
+      "limit_mib": 4096,
+      "out_of_memory_kills": 0
+    },
     "10 MiB": [
       [
         {
-          "upload": 229.09999999403954,
-          "download": 155.09999999403954
+          "upload": 233.60000002384186,
+          "download": 169.80000001192093
         }
       ],
       [
         {
-          "upload": 229.60000002384186,
-          "download": 164.30000001192093
+          "upload": 235.5,
+          "download": 166.90000000596046
         }
       ],
       [
         {
-          "upload": 271.90000000596046,
-          "download": 170.59999999403954
+          "upload": 238.5,
+          "download": 175.59999999403954
         }
       ],
       [
         {
-          "upload": 225,
-          "download": 150.59999999403954
+          "upload": 254.09999999403954,
+          "download": 192.7999999821186
         }
       ],
       [
         {
-          "upload": 280.60000002384186,
-          "download": 199.89999997615814
+          "upload": 243.69999998807907,
+          "download": 186.2000000178814
         }
       ],
       [
         {
-          "upload": 320.09999999403954,
-          "download": 202
+          "upload": 234.5,
+          "download": 176.09999999403954
         }
       ],
       [
         {
-          "upload": 228.19999998807907,
-          "download": 144.80000001192093
+          "upload": 250.40000000596046,
+          "download": 235.40000000596046
         }
       ],
       [
         {
-          "upload": 227.59999999403954,
-          "download": 155.90000000596046
+          "upload": 244.30000001192093,
+          "download": 171.7999999821186
         }
       ],
       [
         {
-          "upload": 265.90000000596046,
-          "download": 188
+          "upload": 229.40000000596046,
+          "download": 160.30000001192093
         }
       ],
       [
         {
-          "upload": 231,
-          "download": 149.19999998807907
+          "upload": 276,
+          "download": 158.30000001192093
         }
       ]
     ],
+    "memory of the browsers, sizes 10": {
+      "peak_mib": 380,
+      "limit_mib": 4096,
+      "out_of_memory_kills": 0
+    },
     "100 MiB": [
       [
         {
-          "upload": 2009.7000000178814,
-          "download": 1685.5
+          "upload": 2015.7000000178814,
+          "download": 1548
         }
       ],
       [
         {
-          "upload": 2040.5999999940395,
-          "download": 1511.5999999940395
+          "upload": 2180.199999988079,
+          "download": 1673.6000000238419
         }
       ],
       [
         {
-          "upload": 2454.100000023842,
-          "download": 1549.800000011921
+          "upload": 2228.5,
+          "download": 1709.800000011921
         }
       ],
       [
         {
-          "upload": 2122.5999999940395,
-          "download": 1550
+          "upload": 1972.9000000059605,
+          "download": 1573.7999999821186
         }
       ],
       [
         {
-          "upload": 2018,
-          "download": 1468.7999999821186
+          "upload": 2153.0999999940395,
+          "download": 1778.5999999940395
         }
       ]
     ],
-    "512 MiB": [
+    "memory of the browsers, sizes 100": {
+      "peak_mib": 568,
+      "limit_mib": 4096,
+      "out_of_memory_kills": 0
+    },
+    "400 MiB": [
       [
         {
-          "upload": 12193.899999976158,
-          "download": 8760.899999976158
+          "upload": 8663.700000017881,
+          "download": 7515.699999988079
         }
       ],
       [
         {
-          "upload": 12525.800000011921,
-          "download": 9426.800000011921
+          "upload": 9461.09999999404,
+          "download": 7176.299999982119
         }
       ],
       [
         {
-          "upload": 12313,
-          "download": 8427.300000011921
+          "upload": 8998.90000000596,
+          "download": 7194.800000011921
         }
       ],
       [
         {
-          "upload": 12088.40000000596,
-          "download": 8298
+          "upload": 8822.200000017881,
+          "download": 7271.9000000059605
         }
       ],
       [
         {
-          "upload": 11183.5,
-          "download": 8357.40000000596
+          "upload": 9194.90000000596,
+          "download": 7000
         }
       ]
     ],
-    "512 MiB, first attempt, failed before any transfer": [
-      [
-        {
-          "failure": "The page did not start: NotReadableError: The requested file could not be read, typically due to permission problems that have occurred after a reference to a file was acquired."
-        }
-      ],
-      [
-        {
-          "failure": "The page did not start: NotReadableError: The requested file could not be read, typically due to permission problems that have occurred after a reference to a file was acquired."
-        }
-      ],
-      [
-        {
-          "failure": "The page did not start: NotReadableError: The requested file could not be read, typically due to permission problems that have occurred after a reference to a file was acquired."
-        }
-      ],
-      [
-        {
-          "failure": "The page did not start: NotReadableError: The requested file could not be read, typically due to permission problems that have occurred after a reference to a file was acquired."
-        }
-      ],
-      [
-        {
-          "failure": "The page did not start: NotReadableError: The requested file could not be read, typically due to permission problems that have occurred after a reference to a file was acquired."
-        }
-      ]
-    ],
-    "memory of the browsers, sizes": {
-      "peak_mib": 970,
+    "memory of the browsers, sizes 400": {
+      "peak_mib": 1174,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     },
     "1 users": [
       [
         {
-          "upload": 372.2000000178814,
-          "download": 203.60000002384186
+          "upload": 231.10000002384186,
+          "download": 165.90000000596046
         }
       ],
       [
         {
-          "upload": 234.09999999403954,
-          "download": 161.90000000596046
+          "upload": 249.80000001192093,
+          "download": 172.10000002384186
         }
       ],
       [
         {
-          "upload": 269.2000000178814,
-          "download": 165.89999997615814
+          "upload": 266.5,
+          "download": 203.40000000596046
         }
       ],
       [
         {
-          "upload": 282.7000000178814,
-          "download": 183.5
+          "upload": 233.5,
+          "download": 178.60000002384186
         }
       ],
       [
         {
-          "upload": 254.09999999403954,
-          "download": 155.80000001192093
+          "upload": 225.09999999403954,
+          "download": 181.69999998807907
         }
       ]
     ],
     "memory of the browsers, users 1": {
-      "peak_mib": 391,
+      "peak_mib": 414,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     },
     "5 users": [
       [
         {
-          "upload": 895.8000000119209,
-          "download": 621
+          "upload": 730.3000000119209,
+          "download": 639.5999999940395
         },
         {
-          "upload": 930.4000000059605,
-          "download": 644.8000000119209
+          "upload": 750.0999999940395,
+          "download": 648.2000000178814
         },
         {
-          "upload": 908.5,
-          "download": 652.1999999880791
+          "upload": 676.3000000119209,
+          "download": 605.0999999940395
         },
         {
-          "upload": 954,
-          "download": 605.1999999880791
+          "upload": 729,
+          "download": 635.6999999880791
         },
         {
-          "upload": 894.7000000178814,
-          "download": 595.1999999880791
+          "upload": 704,
+          "download": 600.8999999761581
         }
       ],
       [
         {
-          "upload": 636.5,
-          "download": 453.80000001192093
+          "upload": 642,
+          "download": 619.6999999880791
         },
         {
-          "upload": 672.5999999940395,
-          "download": 494.19999998807907
+          "upload": 701.5999999940395,
+          "download": 549.9000000059605
         },
         {
-          "upload": 635.9000000059605,
-          "download": 480.40000000596046
+          "upload": 652.7000000178814,
+          "download": 642.6999999880791
         },
         {
-          "upload": 706.5,
-          "download": 448
+          "upload": 642.9000000059605,
+          "download": 626.5999999940395
         },
         {
-          "upload": 651.2000000178814,
-          "download": 495.7000000178814
+          "upload": 642.9000000059605,
+          "download": 580
         }
       ],
       [
         {
-          "upload": 674.9000000059605,
-          "download": 561.8999999761581
+          "upload": 646.6000000238419,
+          "download": 458.09999999403954
         },
         {
-          "upload": 671.5,
-          "download": 537.6999999880791
+          "upload": 660.9000000059605,
+          "download": 510.2999999821186
         },
         {
-          "upload": 711.0999999940395,
-          "download": 581.0999999940395
+          "upload": 677,
+          "download": 498.69999998807907
         },
         {
-          "upload": 728.9000000059605,
-          "download": 550.0999999940395
+          "upload": 647,
+          "download": 487.60000002384186
         },
         {
-          "upload": 679.0999999940395,
-          "download": 547.7999999821186
+          "upload": 719.4000000059605,
+          "download": 442.2000000178814
         }
       ],
       [
         {
-          "upload": 607.7000000178814,
-          "download": 475.7999999821186
+          "upload": 620,
+          "download": 523.3000000119209
         },
         {
-          "upload": 591.2999999821186,
-          "download": 476.90000000596046
+          "upload": 675.1999999880791,
+          "download": 476.80000001192093
         },
         {
-          "upload": 555.3000000119209,
-          "download": 424.80000001192093
+          "upload": 559.2000000178814,
+          "download": 444.59999999403954
         },
         {
-          "upload": 592.5,
-          "download": 468
+          "upload": 594.2999999821186,
+          "download": 518.8000000119209
         },
         {
-          "upload": 643.6999999880791,
-          "download": 433.59999999403954
+          "upload": 590.8000000119209,
+          "download": 512.6999999880791
         }
       ],
       [
         {
-          "upload": 691.9000000059605,
-          "download": 513.5999999940395
+          "upload": 767.5999999940395,
+          "download": 529.4000000059605
         },
         {
-          "upload": 709,
-          "download": 550
+          "upload": 686,
+          "download": 563.4000000059605
         },
         {
-          "upload": 733.9000000059605,
-          "download": 494.10000002384186
+          "upload": 725.8000000119209,
+          "download": 550.3000000119209
         },
         {
-          "upload": 692.8000000119209,
-          "download": 500.69999998807907
+          "upload": 685.4000000059605,
+          "download": 597.5999999940395
         },
         {
-          "upload": 691.8000000119209,
-          "download": 518.6999999880791
+          "upload": 666.4000000059605,
+          "download": 516.3999999761581
         }
       ]
     ],
     "memory of the browsers, users 5": {
-      "peak_mib": 1542,
+      "peak_mib": 1553,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     },
     "10 users": [
       [
         {
-          "upload": 3668.5,
-          "download": 1471.5999999940395
+          "upload": 2254.5,
+          "download": 2019.7000000178814
         },
         {
-          "upload": 3848.199999988079,
-          "download": 1288.5
+          "upload": 2224.5999999940395,
+          "download": 2019.5999999940395
         },
         {
-          "upload": 3878.9000000059605,
-          "download": 1365.5999999940395
+          "upload": 2302,
+          "download": 1938.1000000238419
         },
         {
-          "upload": 3744.899999976158,
-          "download": 1280.1000000238419
+          "upload": 2125.800000011921,
+          "download": 2095.399999976158
         },
         {
-          "upload": 4070.300000011921,
-          "download": 1249.199999988079
+          "upload": 1921.5,
+          "download": 2004
         },
         {
-          "upload": 3904.899999976158,
-          "download": 1328.4000000059605
+          "upload": 2062.0999999940395,
+          "download": 2094.600000023842
         },
         {
-          "upload": 3592.7999999821186,
-          "download": 1193.199999988079
+          "upload": 2107.9000000059605,
+          "download": 2104.0999999940395
         },
         {
-          "upload": 3773.899999976158,
-          "download": 1431.2999999821186
+          "upload": 2064.5,
+          "download": 2098.9000000059605
         },
         {
-          "upload": 3676.7999999821186,
-          "download": 1320.6000000238419
+          "upload": 1988.300000011921,
+          "download": 2096.199999988079
         },
         {
-          "upload": 3244.5,
-          "download": 984.2000000178814
+          "upload": 1969.2000000178814,
+          "download": 2112.199999988079
         }
       ],
       [
         {
-          "upload": 1502.0999999940395,
-          "download": 1318.5999999940395
+          "upload": 1836.0999999940395,
+          "download": 1088.9000000059605
         },
         {
-          "upload": 1415.5999999940395,
-          "download": 1078
+          "upload": 1593.300000011921,
+          "download": 1092.6000000238419
         },
         {
-          "upload": 1638.1000000238419,
-          "download": 1255.5
+          "upload": 1806.800000011921,
+          "download": 988.3000000119209
         },
         {
-          "upload": 1504.2000000178814,
-          "download": 1302.6000000238419
+          "upload": 2161.800000011921,
+          "download": 1037.300000011921
         },
         {
-          "upload": 1482.9000000059605,
-          "download": 1303.4000000059605
+          "upload": 2247.0999999940395,
+          "download": 962.5
         },
         {
-          "upload": 1417,
-          "download": 1229.5999999940395
+          "upload": 2099.5999999940395,
+          "download": 1035.0999999940395
         },
         {
-          "upload": 1637.300000011921,
-          "download": 1244.800000011921
+          "upload": 1998.7000000178814,
+          "download": 1119.7999999821186
         },
         {
-          "upload": 1302.4000000059605,
-          "download": 1166.5999999940395
+          "upload": 1907.7000000178814,
+          "download": 1102.300000011921
         },
         {
-          "upload": 1483.5,
-          "download": 1196.7999999821186
+          "upload": 2100.5999999940395,
+          "download": 1050.7000000178814
         },
         {
-          "upload": 1266.300000011921,
+          "upload": 1983.5,
+          "download": 1079.5
+        }
+      ],
+      [
+        {
+          "upload": 1387.9000000059605,
+          "download": 970.5999999940395
+        },
+        {
+          "upload": 1710.8999999761581,
+          "download": 1088.9000000059605
+        },
+        {
+          "upload": 1710.5,
           "download": 1028.4000000059605
-        }
-      ],
-      [
-        {
-          "upload": 1689.4000000059605,
-          "download": 976.0999999940395
         },
         {
-          "upload": 1504.4000000059605,
-          "download": 1056.199999988079
+          "upload": 1528.7999999821186,
+          "download": 1094.8999999761581
         },
         {
-          "upload": 1402.9000000059605,
-          "download": 991.5999999940395
+          "upload": 1662.7000000178814,
+          "download": 1052.2000000178814
         },
         {
-          "upload": 1392.4000000059605,
-          "download": 851.3000000119209
+          "upload": 1718.699999988079,
+          "download": 1080.5
         },
         {
-          "upload": 1499.699999988079,
-          "download": 987.2000000178814
-        },
-        {
-          "upload": 1616.300000011921,
-          "download": 1052.0999999940395
-        },
-        {
-          "upload": 1696,
-          "download": 1000.9000000059605
-        },
-        {
-          "upload": 1619.7000000178814,
-          "download": 1045.7000000178814
-        },
-        {
-          "upload": 1508.9000000059605,
-          "download": 1104.800000011921
-        },
-        {
-          "upload": 1506.5999999940395,
-          "download": 1101.9000000059605
-        }
-      ],
-      [
-        {
-          "upload": 1407.300000011921,
-          "download": 1483.5999999940395
+          "upload": 1837.0999999940395,
+          "download": 1021.7999999821186
         },
         {
           "upload": 1500,
-          "download": 1465.4000000059605
+          "download": 1097.4000000059605
         },
         {
-          "upload": 1270.5999999940395,
-          "download": 1294.6000000238419
+          "upload": 1579.0999999940395,
+          "download": 1085.7000000178814
         },
         {
-          "upload": 1404,
-          "download": 1419.4000000059605
-        },
-        {
-          "upload": 1605.9000000059605,
-          "download": 1369.5
-        },
-        {
-          "upload": 1326,
-          "download": 1301.8999999761581
-        },
-        {
-          "upload": 1609.9000000059605,
-          "download": 1375.2000000178814
-        },
-        {
-          "upload": 1445.300000011921,
-          "download": 1424.3999999761581
-        },
-        {
-          "upload": 1704.2000000178814,
-          "download": 1310.5999999940395
-        },
-        {
-          "upload": 1545.199999988079,
-          "download": 1462
+          "upload": 1338.7999999821186,
+          "download": 977.9000000059605
         }
       ],
       [
         {
-          "upload": 1344.0999999940395,
-          "download": 989.8999999761581
+          "upload": 1373.5,
+          "download": 1052
         },
         {
-          "upload": 1215.5,
-          "download": 836
+          "upload": 1611.199999988079,
+          "download": 1011.2999999821186
         },
         {
-          "upload": 1342,
-          "download": 1047.4000000059605
+          "upload": 1783.5,
+          "download": 969.2000000178814
         },
         {
-          "upload": 1280.5,
-          "download": 931.5
+          "upload": 1672.300000011921,
+          "download": 943.7999999821186
         },
         {
-          "upload": 1333.5,
+          "upload": 1602.5999999940395,
+          "download": 883.5
+        },
+        {
+          "upload": 1504,
+          "download": 1082.699999988079
+        },
+        {
+          "upload": 1743.199999988079,
+          "download": 992.7999999821186
+        },
+        {
+          "upload": 1742.3999999761581,
+          "download": 942.9000000059605
+        },
+        {
+          "upload": 1458,
+          "download": 1174.9000000059605
+        },
+        {
+          "upload": 1497.2000000178814,
+          "download": 1040.699999988079
+        }
+      ],
+      [
+        {
+          "upload": 1638.300000011921,
           "download": 1018.0999999940395
         },
         {
-          "upload": 1243.2000000178814,
-          "download": 866
+          "upload": 1408.5,
+          "download": 933.5999999940395
         },
         {
-          "upload": 1431.5,
-          "download": 1012.7999999821186
+          "upload": 1524,
+          "download": 1066.7999999821186
         },
         {
-          "upload": 1598.2000000178814,
-          "download": 917
+          "upload": 1816.800000011921,
+          "download": 1016.9000000059605
         },
         {
-          "upload": 1536,
-          "download": 926.5
+          "upload": 1704.300000011921,
+          "download": 1084.699999988079
         },
         {
-          "upload": 1477.7999999821186,
-          "download": 1024.2999999821186
+          "upload": 1650.699999988079,
+          "download": 1129.699999988079
+        },
+        {
+          "upload": 1877.7000000178814,
+          "download": 970.8000000119209
+        },
+        {
+          "upload": 1704.300000011921,
+          "download": 1003.8000000119209
+        },
+        {
+          "upload": 1510.5,
+          "download": 1034.2999999821186
+        },
+        {
+          "upload": 1540.2999999821186,
+          "download": 1035
         }
       ]
     ],
     "memory of the browsers, users 10": {
-      "peak_mib": 2936,
+      "peak_mib": 3030,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     },
     "kept file": [
       [
         {
-          "upload": 2429.0999999940395,
-          "download": 1388.5999999940395
+          "upload": 2701,
+          "download": 2255.5999999940395
         }
       ]
     ],
     "memory of the browsers, keep": {
-      "peak_mib": 615,
+      "peak_mib": 666,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     },
     "100 MiB, all nodes up, before": [
       [
         {
-          "download": 1570.2000000178814
+          "download": 1877
         }
       ],
       [
         {
-          "download": 1556.3999999761581
+          "download": 2097.5
         }
       ],
       [
         {
-          "download": 1373.5
+          "download": 1821.3999999761581
         }
       ],
       [
         {
-          "download": 1328.8999999761581
+          "download": 2058.0999999940395
         }
       ],
       [
         {
-          "download": 1491.199999988079
+          "download": 1909.3999999761581
         }
       ]
     ],
     "memory of the browsers, kept 100 MiB, all nodes up, before": {
-      "peak_mib": 495,
+      "peak_mib": 457,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     },
     "100 MiB, node1 and node2 down": [
       [
         {
-          "download": 1319.0999999940395
+          "download": 1484.0999999940395
         }
       ],
       [
         {
-          "download": 1512.300000011921
+          "download": 1834.7999999821186
         }
       ],
       [
         {
-          "download": 1451.5999999940395
+          "download": 1551.7000000178814
         }
       ],
       [
         {
-          "download": 1346
+          "download": 1556.5999999940395
         }
       ],
       [
         {
-          "download": 1413.5999999940395
+          "download": 1515.9000000059605
         }
       ]
     ],
     "memory of the browsers, kept 100 MiB, node1 and node2 down": {
-      "peak_mib": 484,
+      "peak_mib": 458,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     },
     "100 MiB, all nodes up, after": [
       [
         {
-          "download": 1377.699999988079
+          "download": 2275.300000011921
         }
       ],
       [
         {
-          "download": 1272.7999999821186
+          "download": 1893.5
         }
       ],
       [
         {
-          "download": 1324.2999999821186
+          "download": 2122.300000011921
         }
       ],
       [
         {
-          "download": 1290.9000000059605
+          "download": 1749.2999999821186
         }
       ],
       [
         {
-          "download": 1374
+          "download": 1834.800000011921
         }
       ]
     ],
     "memory of the browsers, kept 100 MiB, all nodes up, after": {
-      "peak_mib": 460,
+      "peak_mib": 453,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     },
     "files for the repair": [
       [
         {
-          "upload": 1988,
-          "download": 1443.7999999821186
+          "upload": 2433.0999999940395,
+          "download": 1772.4000000059605
         }
       ],
       [
         {
-          "upload": 2065.4000000059605,
-          "download": 1408.800000011921
+          "upload": 2138.5,
+          "download": 1688.4000000059605
         }
       ],
       [
         {
-          "upload": 2246.199999988079,
-          "download": 1401.199999988079
+          "upload": 2369.699999988079,
+          "download": 2059.7999999821186
         }
       ],
       [
         {
-          "upload": 2122.699999988079,
-          "download": 1306.0999999940395
+          "upload": 2242.5999999940395,
+          "download": 1583.9000000059605
         }
       ]
     ],
     "memory of the browsers, fill": {
-      "peak_mib": 599,
+      "peak_mib": 575,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     },
     "100 MiB, after the repair, node1 and node2 down": [
       [
         {
-          "download": 1340.5
+          "download": 1626.5999999940395
         }
       ],
       [
         {
-          "download": 1297.800000011921
+          "download": 1486.6000000238419
         }
       ],
       [
         {
-          "download": 1328.300000011921
+          "download": 1491.8999999761581
         }
       ],
       [
         {
-          "download": 1410.5999999940395
+          "download": 1504.300000011921
         }
       ],
       [
         {
-          "download": 1349.3999999761581
+          "download": 1669.800000011921
         }
       ]
     ],
     "memory of the browsers, kept 100 MiB, after the repair, node1 and node2 down": {
-      "peak_mib": 466,
-      "limit_mib": 4096,
-      "out_of_memory_kills": 0
-    },
-    "memory of the browsers, sizes 512": {
-      "peak_mib": 1425,
+      "peak_mib": 462,
       "limit_mib": 4096,
       "out_of_memory_kills": 0
     }
   },
   "repair_of_node3_with_500_MiB_of_files": [
     {
-      "milliseconds": 11775,
+      "milliseconds": 12616,
       "repaired": 125,
       "exit_code": 0
     },
     {
-      "milliseconds": 11428,
+      "milliseconds": 12140,
       "repaired": 125,
       "exit_code": 0
     },
     {
-      "milliseconds": 11662,
+      "milliseconds": 12293,
       "repaired": 125,
       "exit_code": 0
     },
     {
-      "milliseconds": 11496,
+      "milliseconds": 12812,
       "repaired": 125,
       "exit_code": 0
     },
     {
-      "milliseconds": 11258,
+      "milliseconds": 11377,
       "repaired": 125,
       "exit_code": 0
     }

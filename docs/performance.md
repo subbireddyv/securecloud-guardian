@@ -10,19 +10,18 @@ Each result is the median, with the lowest and highest in brackets. They were me
 ## Different file sizes
 
 One user. Upload means: lock the file in the browser, split it on the server, and store the pieces on all
-nodes. Download means: collect the pieces, rebuild and check the file, and unlock it in the browser.
+nodes. Download means: collect the pieces, rebuild and check the file, unlock it in the browser, and check that
+the browser can still read it.
 
 | File | Lock and upload | Download and unlock | Repeats | Failures |
 |---|---|---|---|---|
-| 1 MiB | 57 ms (54 ms to 72 ms) | 25 ms (22 ms to 37 ms) | 10 | 0 |
-| 10 MiB | 230 ms (225 ms to 320 ms) | 160 ms (145 ms to 202 ms) | 10 | 0 |
-| 100 MiB | 2.04 s (2.01 s to 2.45 s) | 1.55 s (1.47 s to 1.69 s) | 5 | 0 |
-| 512 MiB | 12.19 s (11.18 s to 12.53 s) | 8.43 s (8.30 s to 9.43 s) | 5 | 0, but see below |
+| 1 MiB | 79 ms (74 ms to 90 ms) | 29 ms (27 ms to 37 ms) | 10 | 0 |
+| 10 MiB | 241 ms (229 ms to 276 ms) | 174 ms (158 ms to 235 ms) | 10 | 0 |
+| 100 MiB | 2.15 s (1.97 s to 2.23 s) | 1.67 s (1.55 s to 1.78 s) | 5 | 0 |
+| 400 MiB | 9.00 s (8.66 s to 9.46 s) | 7.19 s (7.00 s to 7.52 s) | 5 | 0 |
 
-**In the full run, all 5 attempts with 512 MiB failed** before anything was sent. The measuring page made
-its test file in the browser's memory, and Chromium could not read a file of this size back. The page now
-takes this one file from the disk, like a file that a user chooses. Only this step was repeated, and the
-table shows the repeat. The failed attempts are in the results file.
+400 MiB is the largest file that can be uploaded. The measuring page takes this file from the disk, like
+a file that a user chooses, because Chromium could not read a file of 512 MiB that the page had made in memory.
 
 ## Several users at the same time
 
@@ -31,12 +30,12 @@ same moment, in 5 rounds. The time is what one user waits.
 
 | Users | Lock and upload | Download and unlock | Transfers | Failures |
 |---|---|---|---|---|
-| 1 | 269 ms (234 ms to 372 ms) | 166 ms (156 ms to 204 ms) | 5 | 0 |
-| 5 | 692 ms (555 ms to 954 ms) | 514 ms (425 ms to 652 ms) | 25 | 0 |
-| 10 | 1.50 s (1.22 s to 4.07 s) | 1.19 s (836 ms to 1.48 s) | 50 | 0 |
+| 1 | 234 ms (225 ms to 266 ms) | 179 ms (166 ms to 203 ms) | 5 | 0 |
+| 5 | 675 ms (559 ms to 768 ms) | 550 ms (442 ms to 648 ms) | 25 | 0 |
+| 10 | 1.73 s (1.34 s to 2.30 s) | 1.06 s (884 ms to 2.11 s) | 50 | 0 |
 
-With 10 users, every upload of the first round took 3.24 to 4.07 seconds. In the later rounds they took
-1.22 to 1.70 seconds. The cause was not looked for.
+nginx takes at most 16 chunks at once, and each of these users sends one at a time. So with 10 users none
+is refused.
 
 ## Two nodes down
 
@@ -45,12 +44,13 @@ itself, so each chunk has to be calculated from the other pieces.
 
 | Nodes | Download and unlock | Repeats | Failures |
 |---|---|---|---|
-| All five up | 1.37 s (1.27 s to 1.57 s) | 10 | 0 |
-| node1 and node2 stopped | 1.41 s (1.32 s to 1.51 s) | 5 | 0 |
-| After the repair of node3, node1 and node2 stopped | 1.34 s (1.30 s to 1.41 s) | 5 | 0 |
+| All five up | 1.90 s (1.75 s to 2.28 s) | 10 | 0 |
+| node1 and node2 stopped | 1.55 s (1.48 s to 1.83 s) | 5 | 0 |
+| After the repair of node3, node1 and node2 stopped | 1.50 s (1.49 s to 1.67 s) | 5 | 0 |
 
-The difference of the medians is 40 ms. This is smaller than the spread between repeats, so **no extra
-time could be measured**. The backend always asks all nodes and uses the first 3 good pieces. The nodes
+With two nodes stopped, the downloads were about 0.35 s **faster**, not slower. A likely reason is that all
+nodes share one computer, so fewer of them compete for it. This was not tested further, and nodes on
+different computers may behave differently. The backend always asks all nodes and uses the first 3 good pieces. The nodes
 were stopped, so they refused at once. A node that hangs was not measured. Uploads need 4 nodes, so
 they are refused with two nodes down.
 
@@ -61,7 +61,7 @@ All pieces on node3 were deleted while the app held 500 MiB of files (5 files of
 
 | Repair | Repeats | Failures |
 |---|---|---|
-| 11.50 s (11.26 s to 11.78 s) | 5 | 0 |
+| 12.29 s (11.38 s to 12.81 s) | 5 | 0 |
 
 The time includes the start of the command. Afterwards, the file could be read with node1 and
 node2 stopped, which needs the new pieces.
@@ -114,11 +114,10 @@ be faster, but this was not tried.
 | Docker | 29.10.2 (Docker Desktop) |
 | Browser | Chromium 161.0.8219.4 without a window, in a container with 4 GiB |
 | Server | Python 3.14.11, FastAPI 0.169.1, `pyeclib` 1.8.0, PostgreSQL 18.7, Node 24.24.0, nginx 1.30.9 |
-| Project | Commit `b9e0136`, and `e2239fa` for 512 MiB. The app is the same in both |
+| App | Commit `7c3e6c1` |
 
-34 other containers were running: other projects and other copies of this app that nobody used. Just before
-the start they used 19.4% of one processor thread, and the whole computer was 16% busy. Before the repeat with
-512 MiB, the containers used 78.5% of one thread.
+34 other containers were running: other projects and other copies of this app that nobody used. In one
+sample just before the start they used 232.5% of one processor thread, and the whole computer was 14% busy.
 The "Silent" power plan can make the computer slower.
 
 ## Repeat it

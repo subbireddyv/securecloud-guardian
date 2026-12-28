@@ -2,7 +2,7 @@
   "about": "Where the time of an upload goes. Measured in a separate copy of the app with timing code that is not part of the project. The app itself was not changed. Same laptop as performance.json. All times are in milliseconds.",
   "date": "2026-12-28",
   "commit": "66962df",
-  "100 MiB in the browser of the test tool, requests intercepted as in performance.json": {
+  "100 MiB in the browser of the test tool, requests intercepted as in the first, replaced measurement": {
     "upload": [
       15031,
       14821,

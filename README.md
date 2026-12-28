@@ -65,16 +65,13 @@ Measured on one laptop. Browser, server and all nodes ran on it, so there was no
 
 | File | Lock and upload | Download and unlock |
 |---|---|---|
-| 1 MiB | 190 ms | 33 ms |
-| 10 MiB | 1.43 s | 206 ms |
-| 100 MiB | 14.87 s | 2.15 s |
-| 512 MiB | 78.91 s | 11.74 s |
+| 1 MiB | 57 ms | 25 ms |
+| 10 MiB | 230 ms | 160 ms |
+| 100 MiB | 2.04 s | 1.55 s |
+| 512 MiB | 12.19 s | 8.43 s |
 
-**These upload times are too high.** The test tool slowed uploads down. In a normal browser on the same
-laptop, 100 MiB took 2.12 s to upload and 1.54 s to download.
-
-With 10 users at once, **3 of 50 transfers failed** because browser tabs crashed. In a repeat, none of 50
-failed. The cause is not proven. [All numbers and how they were measured](docs/performance.md)
+With 10 users at once, each with 10 MiB, an upload took 1.50 s and a download 1.19 s. None of these 50
+transfers failed. [All numbers, failures and how they were measured](docs/performance.md)
 
 ## Activity warnings
 

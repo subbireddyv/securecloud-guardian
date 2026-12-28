@@ -44,19 +44,6 @@ try {
     $env:ADMIN_INVITE = Invoke-Compose exec -T backend python -m app.cli invite-admin | Select-Object -Last 1
     Invoke-Check "browser: full flow" { Invoke-Compose run --rm --no-deps browser-check npx playwright test csp flow pages story --grep-invert "@" }
 
-    Invoke-BrowserTest "browser: some days of activity" "history"
-    Invoke-Setup { cmd /c "$compose exec -T db psql -q -U postgres guardian -v names=wanda,walter,wilma,winnie < tests\move_activity.sql" }
-    Invoke-Setup { Invoke-Compose restart activity }
-    Invoke-Setup { Invoke-Compose up -d --wait @app }
-    Invoke-BrowserTest "browser: activity warnings" "warnings"
-    Invoke-Check "activity-check" { Invoke-Compose run --rm --no-deps activity-check }
-    Invoke-Check "activity service: network and secrets" { cmd /c "$compose exec -T activity python - < tests\check_activity_service.py" }
-    Invoke-Setup { Invoke-Compose stop activity }
-    # The page calls the service stopped after five minutes. This does not wait for them.
-    Invoke-Setup { Invoke-Compose exec -T db psql -q -U postgres guardian -c '"UPDATE activity_service SET checked_at = now() - interval ''6 minutes''"' }
-    Invoke-BrowserTest "browser: activity service stopped" "activity-down"
-    Invoke-Setup { Invoke-Compose up -d --wait @app }
-
     Invoke-Setup { Invoke-Compose stop node2 }
     Invoke-BrowserTest "browser: one node down" "one-down"
     Invoke-Setup { Invoke-Compose stop node4 }
@@ -72,6 +59,21 @@ try {
 
     Invoke-BrowserTest "browser: five uploads and downloads at once" "load"
     Invoke-BrowserTest "browser: 512 MiB file" "large"
+
+    # Not directly after the full flow, which uses up the login limit of that minute.
+    Invoke-BrowserTest "browser: some days of activity" "history"
+    Invoke-Setup { cmd /c "$compose exec -T db psql -q -U postgres guardian -v names=wanda,walter,wilma,winnie < tests\move_activity.sql" }
+    Invoke-Setup { Invoke-Compose restart activity }
+    Invoke-Setup { Invoke-Compose up -d --wait @app }
+    Invoke-BrowserTest "browser: activity warnings" "warnings"
+    Invoke-Check "activity-check" { Invoke-Compose run --rm --no-deps activity-check }
+    Invoke-Check "activity service: network and secrets" { cmd /c "$compose exec -T activity python - < tests\check_activity_service.py" }
+    Invoke-Setup { Invoke-Compose stop activity }
+    # The page calls the service stopped after five minutes. This does not wait for them.
+    Invoke-Setup { Invoke-Compose exec -T db psql -q -U postgres guardian -c '"UPDATE activity_service SET checked_at = now() - interval ''6 minutes''"' }
+    Invoke-BrowserTest "browser: activity service stopped" "activity-down"
+    Invoke-Setup { Invoke-Compose up -d --wait @app }
+
     Write-Host "`n== memory" -ForegroundColor Cyan
     $memory = foreach ($service in $app) {
         $peak, $limit = Invoke-Compose exec -T $service cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.max

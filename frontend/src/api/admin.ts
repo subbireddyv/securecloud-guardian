@@ -52,10 +52,11 @@ export interface ActivityWarning {
   id: number;
   userId: string;
   username: string;
-  /** The end of the ten minutes in which it was noticed. */
+  /** The end of the ten minutes in which it was noticed, or became clearly worse. */
   windowEnd: string;
   /** From 0 to 100. It is not a probability. */
   score: number;
+  foundBy: "rule" | "model" | "both";
   reason: string;
   state: "open" | "fine" | "handled";
   closedBy: string | null;
@@ -139,8 +140,8 @@ export class AdminApi {
     return getJson("/warnings", this.#signal);
   }
 
-  /** Changes only the warning, never the user. */
-  closeWarning(warningId: number, state: "fine" | "handled"): Promise<void> {
-    return postJson(`/warnings/${String(warningId)}/close`, { state }, this.#signal);
+  /** Changes only the warning, never the user. Refused if the score has changed since it was read. */
+  closeWarning({ id, score }: ActivityWarning, state: "fine" | "handled"): Promise<void> {
+    return postJson(`/warnings/${String(id)}/close`, { state, score }, this.#signal);
   }
 }

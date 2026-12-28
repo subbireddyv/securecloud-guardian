@@ -627,11 +627,12 @@ tbody th {
 .user-table thead th:nth-child(1) { width: 24%; }
 .user-table thead th:nth-child(2) { width: 9%; }
 .user-table thead th:nth-child(3) { width: 14%; }
-.warning-table thead th:nth-child(1) { width: 16%; }
+.warning-table thead th:nth-child(1) { width: 14%; }
 .warning-table thead th:nth-child(2) { width: 9%; }
-.warning-table thead th:nth-child(3) { width: 17%; }
-.warning-table thead th:nth-child(5) { width: 26%; }
-.result-table thead th:nth-child(1) { width: 52%; }
+.warning-table thead th:nth-child(3) { width: 10%; }
+.warning-table thead th:nth-child(4) { width: 14%; }
+.warning-table thead th:nth-child(6) { width: 26%; }
+.result-table thead th:nth-child(1) { width: 43%; }
 .audit-table thead th:nth-child(1) { width: 21%; }
 .audit-table thead th:nth-child(5) { width: 11%; }
 

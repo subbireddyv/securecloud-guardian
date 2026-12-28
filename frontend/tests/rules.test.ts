@@ -148,13 +148,16 @@ test.each([
 });
 
 test("the text about the test results is still true", () => {
-  const { "Isolation Forest": model, "Fixed rules, counts": rules } = results.detectors;
-  expect(rules.attacks["password guessing"].found).toBeGreaterThan(model.attacks["password guessing"].found);
-  expect(rules.attacks["mass sharing"].found).toBeGreaterThan(model.attacks["mass sharing"].found);
-  expect(rules.precision).toBeGreaterThan(model.precision);
-  expect(model.attacks["slow copying"].found).toBeGreaterThan(rules.attacks["slow copying"].found);
-  for (const { attacks } of [model, rules]) {
+  const { detectors, comparison } = results;
+  const rules = detectors["Rules alone"];
+  const together = detectors["Rules and model together"];
+  expect(comparison.both_together_are_better).toBe(false);
+  const found = comparison.found_beyond_chance;
+  expect(found["Rules and model together"]).toBeGreaterThan(found["Rules alone"]);
+  expect(together.precision).toBeLessThan(rules.precision);
+  for (const { attacks } of Object.values(detectors)) {
     expect(attacks["odd hours"].recall).toBeLessThan(0.1);
     expect(attacks["slow copying"].recall).toBeLessThan(0.5);
+    expect(attacks["slow password guessing"].recall).toBeLessThan(0.5);
   }
 });

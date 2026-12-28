@@ -47,7 +47,8 @@ test("four users work for some days @history", async ({ browser }) => {
     work("wanda", "walter", DAYS, (day) => (day === DAYS - 1 ? 45 : 1)),
     work("walter", "wanda", DAYS, () => 1),
     // Enough actions but only a few days, and enough days but only a few actions.
-    work("wilma", "walter", 3, () => 12),
+    // The model has no opinion on them, but the rules have.
+    work("wilma", "walter", 3, (day) => (day === 2 ? 20 : 12)),
     work("winnie", "walter", 9, () => 0),
   ]);
 });
@@ -83,7 +84,7 @@ for (const theme of ["dark", "light"]) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width, height: 800 });
       await adminPage(page);
-      await expect(page.getByText("1 open warning", { exact: true })).toBeVisible();
+      await expect(page.getByText("2 open warnings", { exact: true })).toBeVisible();
       await check(page, "overview");
       await open(page, "Activity warnings");
       await expect(page.getByRole("button", { name: "Review user wanda" })).toBeVisible();
@@ -106,7 +107,7 @@ test("users and visitors cannot see or close warnings @warnings", async ({ brows
             method: m,
             ...(m === "POST" && {
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ state: "fine" }),
+              body: JSON.stringify({ state: "fine", score: 50 }),
             }),
           })
         ).status,
@@ -122,10 +123,16 @@ test("an admin reviews a warning and closes it with the keyboard @warnings", asy
   await page.getByRole("link", { name: "See the activity warnings" }).click();
   const table = page.getByRole("table", { name: "Open warnings" });
   const row = table.getByRole("row").filter({ hasText: "wanda" });
-  await expect(row).toContainText(/45 (shares|files or shares removed) in (10 minutes|24 hours), usual is 1/);
+  await expect(row).toContainText(/45 (shares|files or shares removed) in (10 minutes|24 hours), usual is 1, the rule warns from \d+/);
+  // The model agrees, and the same event is only one warning.
+  await expect(row).toContainText("Both");
+  await expect(row).toHaveCount(1);
   const score = Number(await row.locator(".score").textContent());
-  expect(score).toBeGreaterThan(37);
+  expect(score).toBeGreaterThan(47);
   expect(score).toBeLessThanOrEqual(100);
+  const newUser = table.getByRole("row").filter({ hasText: "wilma" });
+  await expect(newUser).toContainText("Rule");
+  await expect(newUser).toContainText("20 shares in 10 minutes");
   // Walter did the same work on every day.
   await expect(table).not.toContainText("walter");
   await expect(page.getByText("not a probability")).toBeVisible();
@@ -136,6 +143,18 @@ test("an admin reviews a warning and closes it with the keyboard @warnings", asy
     "Tested on simulated activity.",
   );
 
+  // Closing needs the score that was seen, because an open warning can still be raised.
+  const outdated = await page.evaluate(async () => {
+    const { open } = (await (await fetch("/api/warnings")).json()) as { open: { id: number; score: number }[] };
+    const reply = await fetch(`/api/warnings/${String(open[0]?.id)}/close`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: "fine", score: (open[0]?.score ?? 0) - 10 }),
+    });
+    return reply.status;
+  });
+  expect(outdated).toBe(404);
+
   await row.getByRole("button", { name: "Review user" }).focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Review wanda" });
@@ -145,16 +164,18 @@ test("an admin reviews a warning and closes it with the keyboard @warnings", asy
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Enter");
   await expect(page.getByText("The warning about wanda is closed as fine.")).toBeVisible();
-  await expect(page.getByText("No open warnings.")).toBeVisible();
+  await expect(table).not.toContainText("wanda");
   await expect(page.getByRole("table", { name: "Closed warnings" })).toContainText("Looks fineby test-admin");
 
   // A closed warning stays as it is.
   const again = await page.evaluate(async () => {
-    const { closed } = (await (await fetch("/api/warnings")).json()) as { closed: { id: number }[] };
+    const { closed } = (await (await fetch("/api/warnings")).json()) as {
+      closed: { id: number; score: number }[];
+    };
     const reply = await fetch(`/api/warnings/${String(closed[0]?.id)}/close`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ state: "handled" }),
+      body: JSON.stringify({ state: "handled", score: closed[0]?.score }),
     });
     return reply.status;
   });

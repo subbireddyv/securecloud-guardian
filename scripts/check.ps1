@@ -33,7 +33,7 @@ try {
     Invoke-Setup { Invoke-Compose down -v }
 
     Invoke-Check "the page shows the saved test results" {
-        $saved, $shown = Get-FileHash results\activity-final-test.json, frontend\src\activityResults.json
+        $saved, $shown = Get-FileHash results\activity-second-test.json, frontend\src\activityResults.json
         $global:LASTEXITCODE = [int]($saved.Hash -ne $shown.Hash)
     }
     foreach ($service in "storage-node-check", "auth-check", "frontend-check", "crypto-browser-check") {

@@ -1,8 +1,14 @@
 import results from "../activityResults.json";
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableRowHeader } from "./Table";
 
-const MODEL = results.detectors["Isolation Forest"];
-const RULES = results.detectors["Fixed rules, counts"];
+const RULES = results.detectors["Rules alone"];
+const OLD_MODEL = results.detectors["Old model alone"];
+const TOGETHER = results.detectors["Rules and model together"];
+const COLUMNS = [
+  ["Rules alone", RULES],
+  ["First model alone", OLD_MODEL],
+  ["Both together", TOGETHER],
+] as const;
 
 const NAMES = {
   "password guessing": "Password guessing",
@@ -10,14 +16,16 @@ const NAMES = {
   "mass sharing": "Mass sharing",
   "odd hours": "Activity at odd hours",
   "slow copying": "Slow copying over many days",
+  "mass deletion": "Mass deletion",
+  "slow password guessing": "Slow password guessing",
 } as const;
 
 type Attack = keyof typeof NAMES;
-type Detector = typeof MODEL;
+type Detector = typeof RULES;
 
 const found = (detector: Detector, name: Attack) => {
-  const { attacks, found: count } = detector.attacks[name];
-  return `${String(count)} of ${String(attacks)}`;
+  const { attacks, found: count, warned_without_the_attack: chance } = detector.attacks[name];
+  return `${String(count)} of ${String(attacks)}${chance > 0 ? `, ${String(chance)} by chance` : ""}`;
 };
 
 const right = ({ true_warnings, false_warnings }: Detector) =>
@@ -25,7 +33,7 @@ const right = ({ true_warnings, false_warnings }: Detector) =>
 
 const perDay = (detector: Detector) => String(detector.false_warnings_per_100_users_per_day);
 
-/** The numbers come from results/activity-final-test.json. They are never typed in here. */
+/** The numbers come from results/activity-second-test.json. They are never typed in here. */
 export function HowWellItWorks() {
   const rows = [
     ...(Object.keys(NAMES) as Attack[]).map((name) => ({
@@ -46,12 +54,14 @@ export function HowWellItWorks() {
         knows yet how well it works for them.
       </p>
       <p>
-        <strong>Simple fixed rules did better overall.</strong> They found more password guessing and
-        mass sharing, and more of their warnings were right. The model found a few more cases of slow
-        copying, some of them only by chance. Both missed almost all activity at odd hours and most slow copying.
+        <strong>The rules and the model together were not better than the rules alone.</strong> What
+        counts as better was fixed before the test. Together they found a little more, but only in{" "}
+        {results.comparison.seeds_in_which_both_together_found_more} of 10 groups of users, and more of
+        their warnings were wrong. So the rules decide here, and the model only gives a second opinion.
+        All of them missed almost all activity at odd hours and most of the slow attacks.
       </p>
       <Table className="result-table" aria-label="Test results">
-        <TableHeader columns={["Test", "This model", "Simple rules"]} />
+        <TableHeader columns={["Test", ...COLUMNS.map(([name]) => name)]} />
         <TableBody>
           {rows.map(({ name, isNew, value }) => (
             <TableRow key={name}>
@@ -59,8 +69,11 @@ export function HowWellItWorks() {
                 {name}
                 {isNew && <small className="quiet">Not used before the final test</small>}
               </TableRowHeader>
-              <TableCell label="This model">{value(MODEL)}</TableCell>
-              <TableCell label="Simple rules">{value(RULES)}</TableCell>
+              {COLUMNS.map(([column, detector]) => (
+                <TableCell key={column} label={column}>
+                  {value(detector)}
+                </TableCell>
+              ))}
             </TableRow>
           ))}
         </TableBody>
@@ -68,7 +81,8 @@ export function HowWellItWorks() {
       <p className="quiet">
         The test had {results.attacked_users} attacks on {results.user_days.toLocaleString("en-GB")} days
         of single users. Real attacks may be much rarer. With ten times fewer attacks, only about{" "}
-        {rare(MODEL)} of the warnings of this model would be right, and {rare(RULES)} with the rules.
+        {rare(RULES)} of the warnings of the rules would be right. &quot;By chance&quot; means that the same
+        user would have got a warning without the attack.
       </p>
       <p className="quiet">
         No warning does not mean that an account is safe. Somebody who copies a few files a day, or

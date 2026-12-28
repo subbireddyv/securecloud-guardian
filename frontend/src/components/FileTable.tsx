@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
+
 import type { ListedFile } from "../api";
 import { plainName, realType } from "../fileName";
-import { formatDate, formatSize } from "../format";
+import { count, formatDate, formatSize } from "../format";
 import { fileSafety, NODES_TO_READ } from "../nodes";
 import { FileName } from "./FileName";
 import { CheckIcon, CrossIcon, WarningIcon } from "./icons";
@@ -50,16 +52,23 @@ function Pieces({ file, up }: { file: ListedFile; up: string[] | undefined }) {
 
 interface FileRowProps {
   file: ListedFile;
-  isOwner: boolean;
+  senderNote: ReactNode;
   /** Undefined if the state of the nodes is unknown. */
   up: string[] | undefined;
   download: { done: number; total: number } | undefined;
   problem: string | undefined;
   onDownload: () => void;
-  onDelete: () => void;
+  onShare: (() => void) | undefined;
+  onDelete: (() => void) | undefined;
 }
 
-function FileRow({ file, isOwner, up, download, problem, onDownload, onDelete }: FileRowProps) {
+/** The names of the people if there are few, so the owner sees at once who has access. */
+function Access({ file: { sharedWith } }: { file: ListedFile }) {
+  if (!sharedWith.length) return "Only you";
+  return sharedWith.length > 3 ? `You and ${count(sharedWith.length, "other")}` : `You, ${sharedWith.join(", ")}`;
+}
+
+function FileRow({ file, senderNote, up, download, problem, onDownload, onShare, onDelete }: FileRowProps) {
   const details = file.opened?.details;
   const label = details ? plainName(details.name) : "the damaged file";
   return (
@@ -91,7 +100,10 @@ function FileRow({ file, isOwner, up, download, problem, onDownload, onDelete }:
         </div>
       </TableRowHeader>
       <TableCell className="file-size">{formatSize(details?.size ?? file.size)}</TableCell>
-      <TableCell className="file-access">{isOwner ? "Your file" : `From ${file.senderUsername}`}</TableCell>
+      <TableCell className="file-access">
+        {onShare ? <Access file={file} /> : `From ${file.sender.username}`}
+        {senderNote}
+      </TableCell>
       <TableCell className="file-pieces">
         <Pieces file={file} up={up} />
       </TableCell>
@@ -110,7 +122,12 @@ function FileRow({ file, isOwner, up, download, problem, onDownload, onDelete }:
               Download<span className="visually-hidden"> {label}</span>
             </button>
           )}
-          {isOwner && (
+          {onShare && details && (
+            <button type="button" className="button is-plain" onClick={onShare}>
+              Share<span className="visually-hidden"> {label}</span>
+            </button>
+          )}
+          {onDelete && (
             <button type="button" className="button is-plain" onClick={onDelete}>
               Delete<span className="visually-hidden"> {label}</span>
             </button>
@@ -124,15 +141,27 @@ function FileRow({ file, isOwner, up, download, problem, onDownload, onDelete }:
 interface FileTableProps {
   /** Undefined while the list is loading. */
   files: ListedFile[] | undefined;
-  userId: string;
   up: string[] | undefined;
   downloads: Record<string, { done: number; total: number }>;
   problems: Record<string, string>;
+  /** Shown next to the name of the sender. */
+  senderNote?: (file: ListedFile) => ReactNode;
   onDownload: (file: ListedFile) => void;
-  onDelete: (file: ListedFile) => void;
+  /** Only for the owner. */
+  onShare?: (file: ListedFile) => void;
+  onDelete?: (file: ListedFile) => void;
 }
 
-export function FileTable({ files, userId, up, downloads, problems, onDownload, onDelete }: FileTableProps) {
+export function FileTable({
+  files,
+  up,
+  downloads,
+  problems,
+  senderNote,
+  onDownload,
+  onShare,
+  onDelete,
+}: FileTableProps) {
   if (files?.length === 0) return null;
   if (!files) {
     return (
@@ -145,23 +174,32 @@ export function FileTable({ files, userId, up, downloads, problems, onDownload, 
     );
   }
   return (
-    <Table aria-labelledby="list">
+    <Table className="file-table" aria-labelledby="list">
       <TableHeader columns={["Name", "Size", "Access", "Pieces", "Actions"]} />
       <TableBody>
         {files.map((file) => (
           <FileRow
             key={file.id}
             file={file}
-            isOwner={file.senderId === userId}
+            senderNote={senderNote?.(file)}
             up={up}
             download={downloads[file.id]}
             problem={problems[file.id]}
             onDownload={() => {
               onDownload(file);
             }}
-            onDelete={() => {
-              onDelete(file);
-            }}
+            onShare={
+              onShare &&
+              (() => {
+                onShare(file);
+              })
+            }
+            onDelete={
+              onDelete &&
+              (() => {
+                onDelete(file);
+              })
+            }
           />
         ))}
       </TableBody>

@@ -1,7 +1,7 @@
 import { plainName } from "../fileName";
 import { formatSize } from "../format";
 import { nameList, NODES } from "../nodes";
-import type { Upload } from "../uploads";
+import { isRunning, type Upload } from "../uploads";
 import { FileName } from "./FileName";
 import { CheckIcon, WarningIcon } from "./icons";
 import { UploadPicture } from "./UploadPicture";
@@ -46,6 +46,7 @@ function Facts({ upload }: { upload: Upload }) {
 function UploadState({ upload }: { upload: Upload }) {
   if (upload.state === "waiting") return `Waiting, ${formatSize(upload.size)}`;
   if (upload.state === "working") return "Uploading";
+  if (upload.state === "cancelled") return "Cancelled. Its space is free again.";
   if (upload.state === "saved") {
     return (
       <>
@@ -60,10 +61,26 @@ function UploadState({ upload }: { upload: Upload }) {
   );
 }
 
+function CancelButton({ upload, onCancel }: { upload: Upload; onCancel: (id: number) => void }) {
+  if (!isRunning(upload)) return null;
+  return (
+    <button
+      type="button"
+      className="button is-plain is-small"
+      onClick={() => {
+        onCancel(upload.id);
+      }}
+    >
+      Cancel<span className="visually-hidden"> the upload of {plainName(upload.name)}</span>
+    </button>
+  );
+}
+
 function outcome(uploads: Upload[]): string {
-  const last = uploads.findLast(({ state }) => state === "saved" || state === "failed");
+  const last = uploads.findLast((upload) => !isRunning(upload));
   if (!last) return "";
   const name = plainName(last.name);
+  if (last.state === "cancelled") return `The upload of ${name} is cancelled.`;
   return last.state === "saved" ? `${name} is saved.` : `${name} was not saved.`;
 }
 
@@ -71,13 +88,14 @@ interface UploadPanelProps {
   uploads: Upload[];
   up: string[] | undefined;
   busy: boolean;
+  onCancel: (id: number) => void;
   onClear: () => void;
 }
 
-export function UploadPanel({ uploads, up, busy, onClear }: UploadPanelProps) {
+export function UploadPanel({ uploads, up, busy, onCancel, onClear }: UploadPanelProps) {
   const shown =
     uploads.find(({ state }) => state === "working") ??
-    uploads.findLast(({ state }) => state === "saved" || state === "failed");
+    uploads.findLast((upload) => !isRunning(upload));
   const others = uploads.filter((upload) => upload !== shown);
   return (
     <section className="panel upload-panel" aria-label="Uploads">
@@ -90,6 +108,7 @@ export function UploadPanel({ uploads, up, busy, onClear }: UploadPanelProps) {
         )}
       </div>
       <UploadPicture upload={shown} up={up} />
+      {shown && <CancelButton upload={shown} onCancel={onCancel} />}
       {shown ? (
         <Facts upload={shown} />
       ) : (
@@ -105,6 +124,7 @@ export function UploadPanel({ uploads, up, busy, onClear }: UploadPanelProps) {
               <span className="upload-state">
                 <UploadState upload={upload} />
               </span>
+              <CancelButton upload={upload} onCancel={onCancel} />
             </li>
           ))}
         </ul>

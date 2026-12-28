@@ -2,56 +2,67 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Session, UploadProgress } from "./api";
 import { MAX_FILE_SIZE } from "./crypto/fileFormat";
-import { describeError, sessionEnded } from "./messages";
+import { useLeaveWarning } from "./leaving";
 
 export interface Upload {
   id: number;
   name: string;
   size: number;
-  state: "waiting" | "working" | "saved" | "failed";
+  state: "waiting" | "working" | "saved" | "failed" | "cancelled";
   progress?: UploadProgress;
   problem?: string;
 }
 
+export const isRunning = ({ state }: Upload) => state === "waiting" || state === "working";
+
 /** Uploads files one after the other, so memory use does not grow with their number. */
 export function useUploads(
   session: Session,
-  onSaved: () => void,
-  onSessionEnded: (message: string) => void,
+  onEnded: () => void,
+  onError: (error: unknown) => string,
 ) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   const queue = useRef(Promise.resolve());
   const lastId = useRef(0);
-  const busy = uploads.some(({ state }) => state === "waiting" || state === "working");
+  const stops = useRef(new Map<number, AbortController>());
+  const busy = uploads.some(isRunning);
+  useLeaveWarning(busy);
 
   useEffect(() => {
-    if (!busy) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
+    const abandon = () => {
+      session.abandonUploads();
     };
-    window.addEventListener("beforeunload", warn);
+    window.addEventListener("pagehide", abandon);
     return () => {
-      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("pagehide", abandon);
     };
-  }, [busy]);
+  }, [session]);
 
   const update = (id: number, changes: Partial<Upload>) => {
     setUploads((all) => all.map((item) => (item.id === id ? { ...item, ...changes } : item)));
   };
 
-  const run = async (id: number, file: File) => {
+  const run = async (id: number, file: File, stop: AbortSignal) => {
+    if (stop.aborted || session.closed.aborted) return;
     update(id, { state: "working" });
     try {
-      await session.upload(file, file.name, (progress) => {
-        update(id, { progress });
-      });
+      await session.upload(
+        file,
+        file.name,
+        (progress) => {
+          update(id, { progress });
+        },
+        stop,
+      );
       update(id, { state: "saved" });
-      onSaved();
     } catch (error) {
-      const problem = describeError(error);
-      update(id, { state: "failed", problem });
-      if (sessionEnded(error)) onSessionEnded(problem);
+      if (session.closed.aborted) return;
+      if (stop.aborted) update(id, { state: "cancelled" });
+      else update(id, { state: "failed", problem: onError(error) });
+    } finally {
+      stops.current.delete(id);
     }
+    onEnded();
   };
 
   const add = (files: File[]) => {
@@ -64,14 +75,25 @@ export function useUploads(
         setUploads((all) => [...all, { ...item, state: "failed", problem }]);
         continue;
       }
+      const stop = new AbortController();
+      stops.current.set(id, stop);
       setUploads((all) => [...all, { ...item, state: "waiting" }]);
-      queue.current = queue.current.then(() => run(id, file));
+      queue.current = queue.current.then(() => run(id, file, stop.signal));
     }
   };
 
-  const clearFinished = () => {
-    setUploads((all) => all.filter(({ state }) => state === "waiting" || state === "working"));
+  const cancel = (id: number) => {
+    stops.current.get(id)?.abort();
+    setUploads((all) =>
+      all.map((item) =>
+        item.id === id && item.state === "waiting" ? { ...item, state: "cancelled" } : item,
+      ),
+    );
   };
 
-  return { uploads, busy, add, clearFinished };
+  const clearFinished = () => {
+    setUploads((all) => all.filter(isRunning));
+  };
+
+  return { uploads, busy, add, cancel, clearFinished };
 }

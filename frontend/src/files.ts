@@ -1,0 +1,77 @@
+import { useCallback, useEffect, useState } from "react";
+
+import type { Account, ListedFile, Session } from "./api";
+import { savedName } from "./fileName";
+import { saveToDisk } from "./saveToDisk";
+
+function without<T>(all: Record<string, T>, id: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(all).filter(([key]) => key !== id));
+}
+
+/** The files that this user can open, and what is happening to them. */
+export function useFiles(
+  session: Session,
+  onError: (error: unknown) => string,
+  /** A change of this value loads the list again. */
+  reloadKey: string | undefined,
+) {
+  const [files, setFiles] = useState<ListedFile[]>();
+  const [account, setAccount] = useState<Account>();
+  const [listProblem, setListProblem] = useState<string>();
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [downloads, setDownloads] = useState<Record<string, { done: number; total: number }>>({});
+
+  const refresh = useCallback(
+    () =>
+      Promise.all([session.listFiles(), session.account()]).then(
+        ([list, current]) => {
+          setFiles(list);
+          setAccount(current);
+          setListProblem(undefined);
+        },
+        (error: unknown) => {
+          if (!session.closed.aborted) setListProblem(onError(error));
+        },
+      ),
+    [session, onError],
+  );
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh, reloadKey]);
+
+  const attempt = async (file: ListedFile, action: () => Promise<void>) => {
+    setProblems((all) => without(all, file.id));
+    try {
+      await action();
+    } catch (error) {
+      if (session.closed.aborted) return;
+      const problem = onError(error);
+      setProblems((all) => ({ ...all, [file.id]: problem }));
+    }
+  };
+
+  const download = (file: ListedFile) =>
+    attempt(file, async () => {
+      const total = file.opened?.details.chunks ?? 1;
+      setDownloads((all) => ({ ...all, [file.id]: { done: 0, total } }));
+      try {
+        const { details, content } = await session.download(file, (done) => {
+          setDownloads((all) => ({ ...all, [file.id]: { done, total } }));
+        });
+        saveToDisk(content, savedName(details.name), session.closed);
+      } finally {
+        setDownloads((all) => without(all, file.id));
+      }
+    });
+
+  const remove = (file: ListedFile) =>
+    attempt(file, async () => {
+      await session.deleteFile(file.id);
+      await refresh();
+    });
+
+  return { files, account, listProblem, problems, downloads, refresh, download, remove };
+}
+
+export type FilesState = ReturnType<typeof useFiles>;

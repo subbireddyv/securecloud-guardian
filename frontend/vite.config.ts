@@ -7,5 +7,16 @@ export default defineConfig({
     // The Content-Security-Policy does not allow data: URLs.
     assetsInlineLimit: 0,
   },
-  test: { environment: "jsdom" },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: { name: "pages", include: ["tests/*.test.tsx"], environment: "jsdom" },
+      },
+      {
+        extends: true,
+        test: { name: "crypto", include: ["tests/crypto/*.test.ts"], environment: "node" },
+      },
+    ],
+  },
 });

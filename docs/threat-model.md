@@ -55,6 +55,10 @@ tested. A defence marked with a later phase is not built or not fully tested yet
 | Use an admin account to read files | Admins never receive a wrapped file key | Phase 3 |
 | Run injected scripts | Strict Content-Security-Policy | Phase 1 |
 | Change or remove audit entries through the backend | Its database role can only add and read them | Phase 1 |
+| Use a stolen account in an unusual way | Activity warnings for the admin. They miss many attacks, see below | Phase 4, on simulated activity |
+| Read files, names or keys through a hacked activity service | Its database role reads only four columns, and its network has only the database | Phase 4 |
+| Run code through a changed model file | The SHA-256 is checked before the file is opened | Phase 4 |
+| See or close activity warnings as a normal user | The server checks the role | Phase 4 |
 | Read other secrets from a hacked node | One read-only secrets volume per service, separate networks | Phase 1 |
 
 ## What the app does NOT protect against
@@ -95,7 +99,21 @@ Losing it loses every wrapped key, and so every file.
 **Loss of both the password and the recovery code.** Nobody can restore the files.
 
 **Visible information.** The server sees user names, file sizes, times, and who
-shares with whom.
+shares with whom. The activity warnings use this information, so they need no new data.
+
+**An attacker who goes slowly.** The activity warnings compare users with their own past. Somebody
+who copies a few files a day, at the usual hours, stays below the warning level. After some weeks
+this even becomes the new "usual". In the test with simulated users, most slow copying and almost
+all activity at odd hours was missed. The results are in
+[Activity warnings](activity-warnings.md). No warning does not mean that an account is safe.
+
+**Other gaps in the activity warnings.** New users are not checked. Most warnings in the test were
+false, so an admin may stop reading them. Somebody can cause false warnings about another user by
+typing wrong passwords for that name. An admin can close a warning about themselves, but the audit
+log records it. If the service is stopped, there are no warnings, and the page says so.
+
+**A hacked activity service.** It can write false warnings or none at all. The page shows its text
+as plain text. It also sees when each user ID is active and how much data it moves.
 
 **A changed audit log.** The database owner or administrator can still edit it.
 

@@ -10,7 +10,9 @@ Related paper (2024): https://doi.org/10.32628/IJSRSET24116162
 
 The project is being built in phases. In the browser you can create an account, upload,
 download, share and delete files, and recover a forgotten password with a recovery code.
-Admins manage users, invites, limits and the audit log, but cannot open files. A separate
+Admins manage users, invites, limits and the audit log, but cannot open files. A machine
+learning model warns them about unusual account activity. It was tested on simulated activity
+only, and simple fixed rules did better overall. A separate
 set of attack tests and speed measurements is not done yet.
 
 ## Run it
@@ -58,5 +60,6 @@ also writes the memory use of each container to `results/`.
 
 - [Design](docs/design.md)
 - [Threat model](docs/threat-model.md), including what the app does not protect against
+- [Activity warnings](docs/activity-warnings.md), with the test results and how to repeat them
 - [Decisions](docs/decisions.md)
 - [Third-party licences](THIRD_PARTY_LICENSES)

@@ -125,3 +125,30 @@ The person who runs the server already controls everything, so the command adds 
 The username is what people type and compare. If the list used the user ID, the server could
 answer with a new ID and a new key, and the browser would see an unknown person instead of
 a changed key.
+
+## Activity warnings with an Isolation Forest
+
+There are no real examples of attacks to learn from, and an Isolation Forest does not need them.
+It comes from scikit-learn, which is maintained and has a BSD licence. Each number is compared with
+the user's own past, so one model works for quiet and busy users.
+
+In the final test with simulated users, simple fixed rules did better overall. The page and the
+documents say so. The model stays because it is the feature that was planned, and the results are
+published as they are. Adding the rules next to it would be the best next step. It was not done after the
+final test, because that would need a new test with new seeds.
+
+## New packages, only in the activity service
+
+- `scikit-learn` 1.10.0 trains and runs the model.
+- `numpy` 2.5.5 does the calculations. scikit-learn needs it too.
+- `joblib` 1.6.0 saves and loads the model. scikit-learn needs it too.
+- `psycopg` 3.3.11 connects to the database. The backend already uses it.
+
+`scipy` and `threadpoolctl` are installed because scikit-learn needs them. Joblib files can run code
+when they are opened. The hash check covers that. A format without code would need another package.
+
+## A service of its own for the activity warnings
+
+The backend can read every table, and scikit-learn brings a lot of code. In its own container, with a
+small database role and no internet, a mistake there cannot reach files or keys. The app also keeps
+working if it stops. The cost is one more container, with a limit of 384 MiB of memory.

@@ -11,9 +11,11 @@ speed measurements comes later.
 | `web` | nginx. Serves the website and passes `/api` to the backend | `public`, `api` |
 | `backend` | FastAPI. Users, sessions, shares, audit log, Reed-Solomon | `api`, `database`, `login`, `nodes` |
 | `auth` | Node. The server side of OPAQUE. Has no database | `login` |
-| `db` | PostgreSQL | `database` |
+| `activity` | Python. Looks for unusual activity and writes warnings | `activity` |
+| `db` | PostgreSQL | `database`, `activity` |
 | `node1` to `node5` | Store encrypted pieces, one data volume each | `nodes` |
 | `init` | Creates the secrets on the first start, then exits | none |
+| `db-roles` | Creates the role of `activity` if it is missing, then exits | `database` |
 | `migrate` | Updates the tables as the owner role, then exits | `database` |
 
 Only `web` is reachable from the host, on `127.0.0.1:8090`. nginx uses the same port inside its container, so the address in
@@ -27,23 +29,26 @@ its own volume, read-only.
 
 | Volume | Holds |
 |---|---|
-| `db-secrets` | Administrator, owner and backend database passwords |
+| `db-secrets` | Administrator, owner, backend and activity database passwords |
 | `migrate-secrets` | Owner password |
 | `backend-secrets` | Backend database password, five node tokens |
 | `auth-secrets` | OPAQUE setup |
+| `activity-secrets` | Activity database password |
 | `node1-secrets` to `node5-secrets` | That node's token |
 
 If only some secrets are missing, `init` stops and changes nothing. New secrets
-would not match the existing data. Losing the OPAQUE setup breaks every password
+would not match the existing data. The only exception is a service that was added in a later
+version: if all secrets of that service are missing, `init` adds them. Losing the OPAQUE setup breaks every password
 login, but recovery codes would still work.
 
 ## Database roles
 
 | Role | Used by | Rights |
 |---|---|---|
-| `postgres` | First start only | Built-in administrator. Creates the two roles below |
+| `postgres` | First start, and `db-roles` at every start | Built-in administrator. Creates the roles below |
 | `guardian_owner` | `migrate` | Owns the database and tables |
 | `guardian_app` | `backend` | Only the rights each table needs. Cannot create or change tables |
+| `guardian_activity` | `activity` | Reads two views, adds warnings and saves its own progress. See Activity warnings |
 
 On `audit_log`, `guardian_app` can only SELECT and INSERT. It cannot set the ID
 or time of an entry, so it cannot backdate one.
@@ -450,14 +455,13 @@ always remains.
 ## Audit log
 
 Each entry is saved in the same transaction as the action. It holds the time, the user, the
-action, the target and, for file actions, the size. A later feature can use it to warn about
-unusual activity.
+action, the target and, for file actions, the size. The activity warnings are made from it.
 
 | Group | Actions |
 |---|---|
 | Accounts | Sign-up, activation, login, failed login, logout, password change, recovery started, finished and failed |
 | Files | Upload, cancelled upload, download, share, removed share, delete, repair |
-| Admin | Invite created and removed, user disabled and enabled, space limits, sign-up mode |
+| Admin | Invite created and removed, user disabled and enabled, space limits, sign-up mode, activity warning closed as fine or handled |
 
 The log never holds file names, passwords, keys, tokens or a name that somebody typed. It
 holds user IDs, and the names are looked up when an admin reads it. A failed login for an
@@ -467,6 +471,40 @@ name field.
 A download is recorded when it starts, and again only after 10 minutes. Asking for a later
 part of the file first does not avoid the entry. An entry shows that a download was started,
 not that it was completed.
+
+## Activity warnings
+
+The `activity` service compares what each user does with their own past and writes a warning
+for the admins if it is very unusual. How the score is made, the tests and the results are in
+[Activity warnings](activity-warnings.md).
+
+The service only warns. It has no way to change a user, a session or a file.
+
+**What it can read.** Its database role has no rights on `audit_log` or `users`. It reads the
+view `activity_events`, which has four columns: user ID, time, kind of action and size. A failed
+login counts for the account that somebody tried to open. The view leaves out failed logins for
+unknown names. There are no usernames, file IDs, file names or keys in it. The view
+`activity_history` says which users have enough activity.
+
+**What it can write.** It can add a row to `activity_warnings` with the user, time, score and
+reason, and read back the first three. It cannot change, close or delete one. In
+`activity_service` it can update two times: up to when it has checked, and when it last ran. The
+page needs the second one to say that the service is stopped.
+
+**What it can reach.** Its network has only `db` in it and no way to the internet. The container
+runs without root rights and cannot change its own files.
+
+**The model file.** `activity/model/activity.joblib` is part of the project. Loading a joblib file
+can run code, so the service first compares the SHA-256 of the file with the one in
+`app/model_hash.py`. It opens the same bytes that it has checked. If they differ, it does not start.
+
+A warning and the progress are saved in one transaction, so a crash neither loses nor repeats a
+warning. If the service has not finished a check for 5 minutes, the page says that it is not
+running. `GET /api/health/ready` does not depend on it.
+
+An admin closes a warning with "Looks fine", or with "Mark as handled" after a review. Both are
+recorded in the audit log and change nothing for the user. The review shows the latest entries of
+the audit log for that user.
 
 ## API
 
@@ -485,7 +523,8 @@ bytes. Errors have the form `{"detail": "a_short_code"}`.
 | `GET` and `POST /api/invites`, `DELETE /api/invites/{id}` | Admin |
 | `GET /api/users`, `POST /api/users/{id}/disable`, `/enable`, `PUT /api/users/{id}/space-limit` | Admin |
 | `GET` and `PUT /api/settings` | Admin |
-| `GET /api/audit` | Admin |
+| `GET /api/audit`, optionally for one user | Admin |
+| `GET /api/warnings`, `POST /api/warnings/{id}/close` | Admin |
 | `GET` and `PUT /api/known-keys` | User |
 | `GET /api/receivers/{username}` | User |
 | `POST /api/uploads`, `PUT /api/uploads/{id}/chunks/{n}`, `POST /api/uploads/{id}/finish`, `DELETE /api/uploads/{id}` | User |
@@ -502,6 +541,7 @@ A file that belongs to somebody else gives the same 404 as one that does not exi
 | Invite, list, disable and enable users | yes | no |
 | Change the sign-up mode and the space limits | yes | no |
 | Read the audit log | yes | no |
+| Read and close activity warnings | yes | no |
 | Upload, share and receive files | no | yes |
 
 The server checks the role on every request. The pages only follow it: after login, admins
@@ -542,3 +582,6 @@ see the admin pages and users see their files.
 | `pieces` | File, chunk number, node, SHA-256, whether the node has stored it |
 | `file_keys` | File, sender, receiver, wrapped key |
 | `audit_log` | Time, actor, action, target, details |
+| `activity_warnings` | User, end of the window, score, reason, state, who closed it and when |
+| `activity_service` | One row: checked up to, last check |
+| `activity_events`, `activity_history` | Views for the activity service, not tables |

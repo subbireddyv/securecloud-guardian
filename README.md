@@ -8,10 +8,10 @@ Related paper (2024): https://doi.org/10.32628/IJSRSET24116162
 
 ## Status
 
-The project is being built in phases. The services start and report their health.
-The code for encryption, key sharing, recovery and splitting files is written and
-tested, but the app does not use it yet. **Accounts, uploads and sharing do not work
-yet.** The documents below describe the full design.
+The project is being built in phases. The server side works: accounts, uploads,
+downloads, sharing, recovery and repair, with the encryption code that runs in the
+browser. **There are no web pages for them yet**, only a status page. The documents
+below describe the full design.
 
 ## Run it
 
@@ -30,13 +30,27 @@ docker compose down
 
 Adding `-v` to that command also deletes all data and secrets.
 
-## Run the checks
+Accounts are by invite only. This prints an invite for the first admin. It works once:
 
-The app must be running first.
+```powershell
+docker compose exec backend python -m app.cli invite-admin
+```
+
+After a storage node was down or lost data, check every piece and rebuild the bad ones:
+
+```powershell
+docker compose exec backend python -m app.cli repair
+```
+
+## Run the checks
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
+
+This starts a second copy of the app with its own data, runs all tests there and
+removes the copy. Your own files and accounts are not touched. With `-SaveMemory`, it
+also writes the memory use of each container to `results/`.
 
 ## Documents
 

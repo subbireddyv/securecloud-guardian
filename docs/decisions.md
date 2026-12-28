@@ -67,6 +67,30 @@ the app starts with one command and has no secret file that could be committed.
 - TypeScript 6, because `typescript-eslint` did not support 7.
 - Python 3.14, because not every library had builds for 3.15.
 
+## Username as the OPAQUE identifier
+
+An unknown name has no user ID, so an ID-based identifier would make real and unknown
+names answer differently. The cost is that usernames cannot change.
+
+## One backend process
+
+Login states, request limits and locks are kept in memory. That is simple and keeps
+secrets out of the database. The app cannot run several backend processes without
+moving them somewhere shared.
+
+## Tests use their own copy of the app
+
+The audit log cannot be cleaned, so tests must not write to the real database. The
+check script starts a second copy with the project name `scg-test`, its own volumes and
+no open port, and removes it at the end.
+
+## Pieces are streamed between the backend and the nodes
+
+`httpx` keeps whole requests and replies in memory until the next garbage collection.
+With several uploads and downloads at once, the backend needed more than its limit of
+256 MiB. Streaming fixed that. The backend image also sets `MALLOC_MMAP_THRESHOLD_`, so
+that Linux gets the memory of large buffers back at once.
+
 ## Port 8090
 
 Port 8080 is often used by other local projects.

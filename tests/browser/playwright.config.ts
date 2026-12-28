@@ -4,5 +4,9 @@ export default defineConfig({
   testMatch: "*.spec.ts",
   outputDir: "/tmp/test-results",
   forbidOnly: true,
-  use: { baseURL: "http://localhost:8080", browserName: "chromium" },
+  workers: 1,
+  // The files build on each other: accounts first, then broken nodes.
+  maxFailures: 1,
+  timeout: 20_000,
+  use: { baseURL: "http://localhost:8090", browserName: "chromium" },
 });

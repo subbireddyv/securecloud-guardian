@@ -1,0 +1,33 @@
+# A second copy of the app for tests. scripts/check.ps1 starts it as the project "scg-test",
+# with its own volumes, and removes it at the end.
+services:
+  web:
+    ports: !reset []
+  backend:
+    environment:
+      # High enough for the tests to log in often, low enough to test the limit itself.
+      GUARDIAN_LOGIN_LIMIT: 60/minute
+      GUARDIAN_SIGNUP_LIMIT: 60/minute
+      GUARDIAN_RECOVERY_LIMIT: 60/minute
+
+  browser-check:
+    environment: [ADMIN_INVITE]
+    volumes: ["test-state:/state"]
+    mem_limit: 3g
+
+  leak-check:
+    image: python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+    profiles: [check]
+    network_mode: none
+    command: ["python", "/check_leaks.py"]
+    volumes:
+      - ./tests/check_leaks.py:/check_leaks.py:ro
+      - test-state:/state:ro
+      - node1-data:/nodes/1:ro
+      - node2-data:/nodes/2:ro
+      - node3-data:/nodes/3:ro
+      - node4-data:/nodes/4:ro
+      - node5-data:/nodes/5:ro
+
+volumes:
+  test-state:

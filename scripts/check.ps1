@@ -1,8 +1,17 @@
-# Runs every linter, type check and test in Docker. The app must be running.
+# Runs every linter, type check and test in Docker.
+# The tests use their own copy of the app, "scg-test". Your files and accounts are not touched.
+# -SaveMemory also writes the memory use to results\.
+param([switch]$SaveMemory)
+
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot)
 
+# The project name is in every command, so "down -v" can never reach the real volumes.
+$compose = "docker compose --progress quiet -p scg-test -f compose.yaml -f compose.test.yaml --profile check"
+$app = "web", "backend", "auth", "db", "node1", "node2", "node3", "node4", "node5"
 $failed = @()
+
+function Invoke-Compose { cmd /c "$compose $args" }
 
 function Invoke-Check([string]$Name, [scriptblock]$Command) {
     Write-Host "`n== $Name" -ForegroundColor Cyan
@@ -10,16 +19,72 @@ function Invoke-Check([string]$Name, [scriptblock]$Command) {
     if ($LASTEXITCODE -ne 0) { $script:failed += $Name }
 }
 
-$services = "backend-check", "storage-node-check", "auth-check", "frontend-check", "crypto-browser-check", "browser-check"
-docker compose --progress quiet --profile check build @services
-if ($LASTEXITCODE -ne 0) { throw "The test images did not build." }
-
-foreach ($service in $services) {
-    Invoke-Check $service { docker compose --progress quiet run --rm --no-deps $service }
+function Invoke-Setup([scriptblock]$Command) {
+    & $Command
+    if ($LASTEXITCODE -ne 0) { throw "This step failed: $Command" }
 }
-foreach ($node in 1..5 | ForEach-Object { "node$_" }) {
-    # cmd passes the file through unchanged. A PowerShell pipe could change its encoding.
-    Invoke-Check "$node secrets" { cmd /c "docker compose exec -T $node python - < tests\check_node_secrets.py" }
+
+function Invoke-BrowserTest([string]$Name, [string]$Tag) {
+    Invoke-Check $Name { Invoke-Compose run --rm --no-deps browser-check npx playwright test nodes --grep $Tag }
+}
+
+try {
+    Invoke-Setup { Invoke-Compose build }
+    Invoke-Setup { Invoke-Compose down -v }
+
+    foreach ($service in "storage-node-check", "auth-check", "frontend-check", "crypto-browser-check") {
+        Invoke-Check $service { Invoke-Compose run --rm --no-deps $service }
+    }
+
+    Invoke-Setup { Invoke-Compose up -d --wait @app }
+    $env:ADMIN_INVITE = Invoke-Compose exec -T backend python -m app.cli invite-admin | Select-Object -Last 1
+    Invoke-Check "browser: full flow" { Invoke-Compose run --rm --no-deps browser-check npx playwright test csp flow }
+
+    Invoke-Setup { Invoke-Compose stop node2 }
+    Invoke-BrowserTest "browser: one node down" "one-down"
+    Invoke-Setup { Invoke-Compose stop node4 }
+    Invoke-BrowserTest "browser: two nodes down" "two-down"
+    Invoke-Setup { Invoke-Compose up -d --wait @app }
+
+    Invoke-Setup { cmd /c "$compose exec -T node1 python - < tests\change_pieces.py" }
+    Invoke-BrowserTest "browser: changed pieces on node1" "changed"
+    Invoke-Check "repair" { Invoke-Compose exec -T backend python -m app.cli repair }
+    Invoke-Setup { Invoke-Compose stop node3 node4 }
+    Invoke-BrowserTest "browser: node1 and node2 are needed after the repair" "repaired"
+    Invoke-Setup { Invoke-Compose up -d --wait @app }
+
+    Invoke-BrowserTest "browser: five uploads and downloads at once" "load"
+    Invoke-BrowserTest "browser: 512 MiB file" "large"
+    Write-Host "`n== memory" -ForegroundColor Cyan
+    $memory = foreach ($service in $app) {
+        $peak, $limit = Invoke-Compose exec -T $service cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.max
+        $events = Invoke-Compose exec -T $service cat /sys/fs/cgroup/memory.events
+        if ($events -notcontains "oom_kill 0") { $failed += "$service ran out of memory" }
+        "{0,-8} peak {1,4} MiB of {2,4} MiB" -f $service, [math]::Ceiling($peak / 1MB), ($limit / 1MB)
+    }
+    $memory += "browser  peak {0,4} MiB" -f [math]::Ceiling((Invoke-Compose run --rm --no-deps browser-check cat /state/browser-peak) / 1MB)
+    $memory
+    if ($SaveMemory) {
+        New-Item -ItemType Directory -Force results | Out-Null
+        @("Peak memory of each container after the tests, including one 512 MiB upload and download,",
+          "and five smaller uploads and downloads at the same time.",
+          "It includes the file cache, which Linux gives back when a program needs memory.",
+          "Date: $(Get-Date -Format yyyy-MM-dd)", "") + $memory | Out-File results\memory-512-mib.txt -Encoding ascii
+    }
+
+    # cmd passes bytes through unchanged. A PowerShell pipe could change their encoding.
+    Invoke-Check "no secrets in the database, logs and nodes" {
+        cmd /c "($compose exec -T db pg_dump -U postgres guardian & $compose logs --no-color) | $compose run --rm -T --no-deps leak-check"
+    }
+    foreach ($node in 1..5 | ForEach-Object { "node$_" }) {
+        Invoke-Check "$node secrets" { cmd /c "$compose exec -T $node python - < tests\check_node_secrets.py" }
+    }
+
+    # Last, because these tests leave broken files behind.
+    Invoke-Check "backend-check" { Invoke-Compose run --rm --no-deps backend-check }
+}
+finally {
+    Invoke-Compose down -v
 }
 
 if ($failed) {

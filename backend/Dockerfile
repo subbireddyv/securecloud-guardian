@@ -14,6 +14,8 @@ ENV RUFF_NO_CACHE=true
 CMD ["sh", "-c", "ruff check . && ruff format --check . && mypy --cache-dir=/tmp/mypy app tests migrations && pytest -p no:cacheprovider"]
 
 FROM python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS run
+# Gives the memory of large buffers back to the system as soon as they are free.
+ENV MALLOC_MMAP_THRESHOLD_=131072
 ENV PATH=/opt/venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 COPY --from=base /opt/venv /opt/venv
@@ -21,4 +23,4 @@ COPY alembic.ini ./
 COPY app ./app
 COPY migrations ./migrations
 USER 10001:10001
-CMD ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-proxy-headers"]

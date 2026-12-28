@@ -58,7 +58,7 @@ jobs:
         run: |
           ADMIN_INVITE=$($APP exec -T backend python -m app.cli invite-admin | tail -n 1)
           export ADMIN_INVITE
-          $APP run --rm --no-deps browser-check npx playwright test csp flow pages story --grep-invert "@"
+          $APP run --rm --no-deps browser-check npx playwright test csp flow limit pages story --grep-invert "@"
       - name: Activity service
         run: |
           $APP run --rm --no-deps activity-check

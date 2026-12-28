@@ -53,13 +53,13 @@ test("only the repaired nodes are up @repaired", async () => {
   expect(await downloadAll()).toEqual([FIRST, "with-four-nodes.txt"]);
 });
 
-test("five uploads and then five downloads at once @load", async () => {
+test("ten uploads and then ten downloads at once @load", async () => {
   test.setTimeout(100_000);
   const failed = await page.evaluate(async () => {
     const { session } = window as unknown as TestPage;
     const data = new Blob([new Uint8Array(24 * 1024 * 1024)]);
     const ids = await Promise.all(
-      [1, 2, 3, 4, 5].map((number) => session.upload(data, `load-${String(number)}`)),
+      Array.from({ length: 10 }, (_, number) => session.upload(data, `load-${String(number)}`)),
     );
     let count = 0;
     await Promise.all(

@@ -53,7 +53,7 @@ try {
 
     Invoke-Setup { Invoke-Compose up -d --wait @app }
     $env:ADMIN_INVITE = Invoke-Compose exec -T backend python -m app.cli invite-admin | Select-Object -Last 1
-    Invoke-Check "browser: full flow" { Invoke-Compose run --rm --no-deps browser-check npx playwright test csp flow pages story --grep-invert "@" }
+    Invoke-Check "browser: full flow" { Invoke-Compose run --rm --no-deps browser-check npx playwright test csp flow limit pages story --grep-invert "@" }
 
     Invoke-Setup { Invoke-Compose stop node2 }
     Invoke-BrowserTest "browser: one node down" "one-down"
@@ -68,7 +68,7 @@ try {
     Invoke-BrowserTest "browser: node1 and node2 are needed after the repair" "repaired"
     Invoke-Setup { Invoke-Compose up -d --wait @app }
 
-    Invoke-BrowserTest "browser: five uploads and downloads at once" "load"
+    Invoke-BrowserTest "browser: ten uploads and downloads at once" "load"
     Invoke-BrowserTest "browser: 512 MiB file" "large"
 
     # Not directly after the full flow, which uses up the login limit of that minute.

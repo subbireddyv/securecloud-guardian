@@ -1,0 +1,95 @@
+{
+  "note": "Simulated activity. Not the final test. The held back attacks are not in here.",
+  "seeds": {
+    "training": 1,
+    "level": 2,
+    "check": 3
+  },
+  "users_in_each_step": 1000,
+  "most_false_warnings_per_100_users_per_day": 1.0,
+  "levels": {
+    "Isolation Forest": 38.0,
+    "Fixed rules, counts": 2.05,
+    "Fixed rules, counts and night": 3.35
+  },
+  "model_sha256": "0ac2a52eeade5cfd0b387ee77bc39404c50c6c78c6dda466da0a619c23267929",
+  "false_rate_when_choosing": {
+    "Isolation Forest": 0.938,
+    "Fixed rules, counts": 0.924,
+    "Fixed rules, counts and night": 0.997
+  },
+  "check": {
+    "Isolation Forest": {
+      "counts": {
+        "user_days": 13649,
+        "true_warnings": 103,
+        "false_warnings": 118
+      },
+      "attacks": {
+        "password guessing": {
+          "attacks": 50,
+          "found": 42,
+          "by_chance": 0
+        },
+        "mass download": {
+          "attacks": 50,
+          "found": 17,
+          "by_chance": 1
+        },
+        "mass sharing": {
+          "attacks": 50,
+          "found": 32,
+          "by_chance": 0
+        }
+      }
+    },
+    "Fixed rules, counts": {
+      "counts": {
+        "user_days": 13649,
+        "true_warnings": 139,
+        "false_warnings": 63
+      },
+      "attacks": {
+        "password guessing": {
+          "attacks": 50,
+          "found": 50,
+          "by_chance": 0
+        },
+        "mass download": {
+          "attacks": 50,
+          "found": 25,
+          "by_chance": 2
+        },
+        "mass sharing": {
+          "attacks": 50,
+          "found": 30,
+          "by_chance": 0
+        }
+      }
+    },
+    "Fixed rules, counts and night": {
+      "counts": {
+        "user_days": 13649,
+        "true_warnings": 107,
+        "false_warnings": 132
+      },
+      "attacks": {
+        "password guessing": {
+          "attacks": 50,
+          "found": 49,
+          "by_chance": 1
+        },
+        "mass download": {
+          "attacks": 50,
+          "found": 18,
+          "by_chance": 0
+        },
+        "mass sharing": {
+          "attacks": 50,
+          "found": 19,
+          "by_chance": 0
+        }
+      }
+    }
+  }
+}

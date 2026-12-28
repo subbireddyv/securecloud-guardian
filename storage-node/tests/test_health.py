@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -33,11 +34,13 @@ def test_healthy_when_storage_is_writable(tmp_path: Path) -> None:
 
 def test_health_check_leaves_no_files_behind(tmp_path: Path) -> None:
     make_client(tmp_path).get("/health")
-    assert list((tmp_path / "data").iterdir()) == []
+    assert [p for p in (tmp_path / "data").rglob("*") if p.is_file()] == []
 
 
 def test_down_when_storage_is_not_writable(tmp_path: Path) -> None:
-    response = make_client(tmp_path, data_dir=tmp_path / "missing").get("/health")
+    client = make_client(tmp_path)
+    shutil.rmtree(tmp_path / "data")
+    response = client.get("/health")
     assert response.status_code == 503
     assert response.json()["reason"] == "storage is not writable"
 

@@ -20,4 +20,4 @@ COPY --from=base /opt/venv /opt/venv
 COPY app ./app
 RUN install -d -o 10002 -g 10002 /data
 USER 10002:10002
-CMD ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-proxy-headers"]

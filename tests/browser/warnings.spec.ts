@@ -148,6 +148,18 @@ test("an admin reviews a warning and closes it with the keyboard @warnings", asy
   await expect(page.getByText("No open warnings.")).toBeVisible();
   await expect(page.getByRole("table", { name: "Closed warnings" })).toContainText("Looks fineby test-admin");
 
+  // A closed warning stays as it is.
+  const again = await page.evaluate(async () => {
+    const { closed } = (await (await fetch("/api/warnings")).json()) as { closed: { id: number }[] };
+    const reply = await fetch(`/api/warnings/${String(closed[0]?.id)}/close`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: "handled" }),
+    });
+    return reply.status;
+  });
+  expect(again).toBe(404);
+
   // The warning changed nothing for the user.
   await open(page, "Users");
   await expect(page.getByRole("row").filter({ hasText: "wanda" })).toContainText("Active");

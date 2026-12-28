@@ -1,0 +1,267 @@
+{
+  "note": "Tested on simulated activity. No real user is in these numbers.",
+  "model_sha256": "195959311b79aae2190fec7fc778d0b1b3caf7dd803ecb940407fecf1323a0e0",
+  "levels": {
+    "Rules alone": 1.85,
+    "Old model alone": 37.0,
+    "Rules and model together": {
+      "rule": 2.1,
+      "model": 48,
+      "model_can_warn": true,
+      "week_rule": true
+    }
+  },
+  "seeds": [
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010
+  ],
+  "users_per_seed": 560,
+  "tested_days": 14,
+  "user_days": 76194,
+  "attacked_users": 560,
+  "attacks_per_100_users_per_day": 0.735,
+  "held_back_attacks": [
+    "mass deletion",
+    "slow password guessing"
+  ],
+  "detectors": {
+    "Rules alone": {
+      "true_warnings": 264,
+      "false_warnings": 759,
+      "precision": 0.2581,
+      "precision_range": {
+        "lowest": 0.1719,
+        "highest": 0.3684
+      },
+      "precision_if_attacks_were_ten_times_rarer": 0.0336,
+      "false_warnings_per_100_users_per_day": 0.9961,
+      "false_warnings_range": {
+        "lowest": 0.7863,
+        "highest": 1.398
+      },
+      "attacks": {
+        "password guessing": {
+          "attacks": 80,
+          "found": 80,
+          "recall": 1.0,
+          "lowest": 1.0,
+          "highest": 1.0,
+          "warned_without_the_attack": 1
+        },
+        "mass download": {
+          "attacks": 80,
+          "found": 42,
+          "recall": 0.525,
+          "lowest": 0.375,
+          "highest": 0.75,
+          "warned_without_the_attack": 2
+        },
+        "mass sharing": {
+          "attacks": 80,
+          "found": 48,
+          "recall": 0.6,
+          "lowest": 0.375,
+          "highest": 0.875,
+          "warned_without_the_attack": 3
+        },
+        "odd hours": {
+          "attacks": 80,
+          "found": 3,
+          "recall": 0.0375,
+          "lowest": 0.0,
+          "highest": 0.25,
+          "warned_without_the_attack": 2
+        },
+        "slow copying": {
+          "attacks": 80,
+          "found": 3,
+          "recall": 0.0375,
+          "lowest": 0.0,
+          "highest": 0.25,
+          "warned_without_the_attack": 3
+        },
+        "mass deletion": {
+          "attacks": 80,
+          "found": 18,
+          "recall": 0.225,
+          "lowest": 0.0,
+          "highest": 0.5,
+          "warned_without_the_attack": 2
+        },
+        "slow password guessing": {
+          "attacks": 80,
+          "found": 12,
+          "recall": 0.15,
+          "lowest": 0.0,
+          "highest": 0.375,
+          "warned_without_the_attack": 2
+        }
+      }
+    },
+    "Old model alone": {
+      "true_warnings": 222,
+      "false_warnings": 721,
+      "precision": 0.2354,
+      "precision_range": {
+        "lowest": 0.1758,
+        "highest": 0.2892
+      },
+      "precision_if_attacks_were_ten_times_rarer": 0.0299,
+      "false_warnings_per_100_users_per_day": 0.9463,
+      "false_warnings_range": {
+        "lowest": 0.7782,
+        "highest": 1.0746
+      },
+      "attacks": {
+        "password guessing": {
+          "attacks": 80,
+          "found": 66,
+          "recall": 0.825,
+          "lowest": 0.625,
+          "highest": 1.0,
+          "warned_without_the_attack": 2
+        },
+        "mass download": {
+          "attacks": 80,
+          "found": 36,
+          "recall": 0.45,
+          "lowest": 0.25,
+          "highest": 0.75,
+          "warned_without_the_attack": 1
+        },
+        "mass sharing": {
+          "attacks": 80,
+          "found": 43,
+          "recall": 0.5375,
+          "lowest": 0.25,
+          "highest": 0.75,
+          "warned_without_the_attack": 1
+        },
+        "odd hours": {
+          "attacks": 80,
+          "found": 2,
+          "recall": 0.025,
+          "lowest": 0.0,
+          "highest": 0.125,
+          "warned_without_the_attack": 2
+        },
+        "slow copying": {
+          "attacks": 80,
+          "found": 10,
+          "recall": 0.125,
+          "lowest": 0.0,
+          "highest": 0.375,
+          "warned_without_the_attack": 3
+        },
+        "mass deletion": {
+          "attacks": 80,
+          "found": 22,
+          "recall": 0.275,
+          "lowest": 0.0,
+          "highest": 0.5,
+          "warned_without_the_attack": 0
+        },
+        "slow password guessing": {
+          "attacks": 80,
+          "found": 21,
+          "recall": 0.2625,
+          "lowest": 0.0,
+          "highest": 0.625,
+          "warned_without_the_attack": 3
+        }
+      }
+    },
+    "Rules and model together": {
+      "true_warnings": 308,
+      "false_warnings": 985,
+      "precision": 0.2382,
+      "precision_range": {
+        "lowest": 0.1789,
+        "highest": 0.3136
+      },
+      "precision_if_attacks_were_ten_times_rarer": 0.0303,
+      "false_warnings_per_100_users_per_day": 1.2928,
+      "false_warnings_range": {
+        "lowest": 1.003,
+        "highest": 1.5695
+      },
+      "attacks": {
+        "password guessing": {
+          "attacks": 80,
+          "found": 80,
+          "recall": 1.0,
+          "lowest": 1.0,
+          "highest": 1.0,
+          "warned_without_the_attack": 2
+        },
+        "mass download": {
+          "attacks": 80,
+          "found": 49,
+          "recall": 0.6125,
+          "lowest": 0.375,
+          "highest": 1.0,
+          "warned_without_the_attack": 0
+        },
+        "mass sharing": {
+          "attacks": 80,
+          "found": 42,
+          "recall": 0.525,
+          "lowest": 0.25,
+          "highest": 0.875,
+          "warned_without_the_attack": 3
+        },
+        "odd hours": {
+          "attacks": 80,
+          "found": 1,
+          "recall": 0.0125,
+          "lowest": 0.0,
+          "highest": 0.125,
+          "warned_without_the_attack": 1
+        },
+        "slow copying": {
+          "attacks": 80,
+          "found": 23,
+          "recall": 0.2875,
+          "lowest": 0.125,
+          "highest": 0.375,
+          "warned_without_the_attack": 3
+        },
+        "mass deletion": {
+          "attacks": 80,
+          "found": 14,
+          "recall": 0.175,
+          "lowest": 0.0,
+          "highest": 0.5,
+          "warned_without_the_attack": 2
+        },
+        "slow password guessing": {
+          "attacks": 80,
+          "found": 5,
+          "recall": 0.0625,
+          "lowest": 0.0,
+          "highest": 0.25,
+          "warned_without_the_attack": 3
+        }
+      }
+    }
+  },
+  "comparison": {
+    "found_beyond_chance": {
+      "Rules alone": 191,
+      "Rules and model together": 200
+    },
+    "seeds_in_which_both_together_found_more": 5,
+    "finds_more_beyond_chance": true,
+    "in_at_least_7_of_10_seeds": false,
+    "precision_is_not_lower": false,
+    "both_together_are_better": false
+  }
+}

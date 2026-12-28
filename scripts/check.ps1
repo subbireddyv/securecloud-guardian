@@ -8,6 +8,7 @@ Set-Location (Split-Path $PSScriptRoot)
 
 # The project name is in every command, so "down -v" can never reach the real volumes.
 $compose = "docker compose --progress quiet -p scg-test -f compose.yaml -f compose.test.yaml --profile check"
+$demo = "docker compose --progress quiet -p scg-demo-test -f compose.demo.yaml --profile check"
 $app = "web", "backend", "auth", "activity", "db", "node1", "node2", "node3", "node4", "node5"
 $failed = @()
 
@@ -38,6 +39,16 @@ try {
     }
     foreach ($service in "storage-node-check", "auth-check", "frontend-check", "crypto-browser-check") {
         Invoke-Check $service { Invoke-Compose run --rm --no-deps $service }
+    }
+
+    # Any free port, so a demo that is already running is not disturbed.
+    $env:DEMO_PORT = "0"
+    Invoke-Setup { cmd /c "$demo up -d --build --wait demo" }
+    Invoke-Check "browser: the demo for GitHub Pages" { cmd /c "$demo run --rm --build --no-deps demo-check" }
+    Invoke-Check "the real website holds no demo code" {
+        # grep answers 1 if it finds nothing.
+        Invoke-Compose run --rm --no-deps --entrypoint grep web -rlE "demo.invalid^|SampleAccounts^|demo-bar" /usr/share/nginx/html
+        $global:LASTEXITCODE = [int]($LASTEXITCODE -ne 1)
     }
 
     Invoke-Setup { Invoke-Compose up -d --wait @app }
@@ -104,6 +115,7 @@ try {
 }
 finally {
     Invoke-Compose down -v
+    cmd /c "$demo down -v"
 }
 
 if ($failed) {

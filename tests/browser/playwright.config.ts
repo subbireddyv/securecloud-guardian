@@ -8,5 +8,5 @@ export default defineConfig({
   // The files build on each other: accounts first, then broken nodes.
   maxFailures: 1,
   timeout: 20_000,
-  use: { baseURL: "http://localhost:8090", browserName: "chromium" },
+  use: { baseURL: process.env["BASE_URL"] ?? "http://localhost:8090", browserName: "chromium" },
 });

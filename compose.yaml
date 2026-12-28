@@ -27,12 +27,12 @@ services:
     build: { context: frontend, target: run }
     image: securecloud-guardian/web
     networks: [public, api]
-    ports: ["127.0.0.1:8090:8080"]
+    ports: ["127.0.0.1:8090:8090"]
     mem_limit: 64m
     depends_on:
       backend: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/"]
       interval: 10s
       timeout: 5s
       start_period: 20s
@@ -152,12 +152,12 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
-  # Test containers. They start only from scripts/check.ps1.
+  # Test containers. scripts/check.ps1 starts them next to a separate copy of the app.
   backend-check:
     <<: *hardened
     build: { context: backend, target: check }
     profiles: [check]
-    networks: [database]
+    networks: [database, login, nodes]
     volumes: ["backend-secrets:/secrets:ro"]
 
   storage-node-check:
@@ -182,9 +182,11 @@ services:
     ipc: host
 
   browser-check:
-    build: { context: tests/browser }
+    build:
+      context: tests/browser
+      additional_contexts: { frontend: ./frontend }
     profiles: [check]
-    # Shares the web container's network, so the page is on localhost as in normal use.
+    # Shares the web container's network, so the page has the same address as in normal use.
     network_mode: "service:web"
     ipc: host
 

@@ -20,7 +20,9 @@
   letter-spacing: -0.045em;
 }
 
+/* One block, so the words stay on one line when they fit. */
 .glow-text {
+  display: inline-block;
   color: transparent;
   background: linear-gradient(90deg, light-dark(#2563eb, #3b82f6), light-dark(#0e7490, #22d3ee));
   background-clip: text;
@@ -166,8 +168,29 @@
 
 .features {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(18.75rem, 100%), 1fr));
   gap: 1rem;
+}
+
+@media (min-width: 44rem) {
+  .features {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Two cards in the first row, so the third one fills the second. */
+@media (min-width: 44rem) and (max-width: 64rem) {
+  .features > :last-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+}
+
+@media (min-width: 64.01rem) {
+  .features {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .feature-text {

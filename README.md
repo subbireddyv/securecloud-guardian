@@ -44,14 +44,14 @@ The [threat model](docs/threat-model.md) lists the attacks, the defences, and wh
 
 ## Tests
 
-**849 tests passed** in the last full run ([counts](results/checks.txt)):
+**858 tests passed** in the last full run ([counts](results/checks.txt)):
 
 | Part | Tests |
 |---|---|
-| Backend, with a real database | 366 |
-| Website and encryption | 155 |
-| Encryption again and the demo's splitting, in Chromium | 110 |
-| Whole app in Chromium, also with stopped nodes and damaged pieces | 82 |
+| Backend, with a real database | 368 |
+| Website and encryption | 158 |
+| Encryption again and the demo's splitting, in Chromium | 112 |
+| Whole app in Chromium, also with stopped nodes and damaged pieces | 84 |
 | Activity service | 82 |
 | Storage node, login service | 41 |
 | Demo pages in Chromium | 13 |
@@ -65,12 +65,12 @@ Measured on one laptop. Browser, server and all nodes ran on it, so there was no
 
 | File | Lock and upload | Download and unlock |
 |---|---|---|
-| 1 MiB | 57 ms | 25 ms |
-| 10 MiB | 230 ms | 160 ms |
-| 100 MiB | 2.04 s | 1.55 s |
-| 512 MiB | 12.19 s | 8.43 s |
+| 1 MiB | 79 ms | 29 ms |
+| 10 MiB | 241 ms | 174 ms |
+| 100 MiB | 2.15 s | 1.67 s |
+| 400 MiB | 9.00 s | 7.19 s |
 
-With 10 users at once, each with 10 MiB, an upload took 1.50 s and a download 1.19 s. None of these 50
+With 10 users at once, each with 10 MiB, an upload took 1.73 s and a download 1.06 s. None of these 50
 transfers failed. [All numbers, failures and how they were measured](docs/performance.md)
 
 ## Activity warnings
@@ -92,6 +92,8 @@ activity at odd hours were missed. [Details and all results](docs/activity-warni
 ## Known limits
 
 - Whoever controls the server could send changed website code that steals keys.
+- Files can have up to 400 MiB. Edge on Windows sometimes lost larger ones before they were saved
+  ([test](docs/design.md#large-files)).
 - All five nodes run on one computer, so they are not a backup.
 - Losing both the password and the recovery code means losing the files.
 - A person who had access may have kept a copy.

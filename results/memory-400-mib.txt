@@ -1,0 +1,16 @@
+Peak memory of each container after the tests, including one 400 MiB upload and download,
+and ten smaller uploads and downloads at the same time.
+It includes the file cache, which Linux gives back when a program needs memory.
+Date: 2026-12-28
+
+web      peak   78 MiB of  128 MiB
+backend  peak  204 MiB of  256 MiB
+auth     peak   70 MiB of  256 MiB
+activity peak  121 MiB of  384 MiB
+db       peak  131 MiB of  512 MiB
+node1    peak  129 MiB of  128 MiB
+node2    peak  128 MiB of  128 MiB
+node3    peak  128 MiB of  128 MiB
+node4    peak  128 MiB of  128 MiB
+node5    peak  129 MiB of  128 MiB
+browser  peak 1714 MiB

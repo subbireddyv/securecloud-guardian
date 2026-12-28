@@ -32,6 +32,20 @@ class RecoveryAttempt:
     proof_hash: bytes = field(repr=False)
 
 
+@dataclass(frozen=True)
+class SignUpAttempt:
+    user_id: UUID
+    username: str
+    role: str
+    invite_hash: bytes | None = field(repr=False)
+
+
+@dataclass(frozen=True)
+class PasswordChange:
+    user_id: UUID
+    record: str = field(repr=False)
+
+
 class Services:
     """Everything that a request can use. Create it inside a running event loop."""
 
@@ -42,13 +56,21 @@ class Services:
         self.engine = engine
         self.nodes = nodes
         self.opaque = opaque
-        self.logins = SingleUseStore[LoginAttempt](settings.login_state_seconds, MAX_WAITING)
+        self.logins = SingleUseStore[LoginAttempt](
+            settings.login_state_seconds, MAX_WAITING, remember_unused=True
+        )
+        self.sign_ups = SingleUseStore[SignUpAttempt](settings.sign_up_state_seconds, MAX_WAITING)
+        self.password_changes = SingleUseStore[PasswordChange](
+            settings.login_state_seconds, MAX_WAITING
+        )
         self.recoveries = SingleUseStore[RecoveryAttempt](
             settings.recovery_state_seconds, MAX_WAITING
         )
         self.chunk_slots = asyncio.Semaphore(CHUNKS_AT_ONCE)
         self.chunk_locks: dict[tuple[UUID, int], asyncio.Lock] = {}
         self.active_writes: Counter[UUID] = Counter()
+        # When a user last started to download a file. Decides if a new audit entry is needed.
+        self.recent_downloads: dict[tuple[UUID, UUID], float] = {}
 
 
 @asynccontextmanager

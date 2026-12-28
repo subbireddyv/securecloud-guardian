@@ -14,25 +14,42 @@ class SingleUseStore[T]:
     """
 
     def __init__(
-        self, lifetime_seconds: float, max_items: int, clock: Callable[[], float] = time.monotonic
+        self,
+        lifetime_seconds: float,
+        max_items: int,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        remember_unused: bool = False,
     ) -> None:
         self._lifetime = lifetime_seconds
         self._max_items = max_items
         self._clock = clock
         self._items: dict[str, tuple[float, T]] = {}
+        self._remember_unused = remember_unused
+        self._unused: list[T] = []
 
-    def add(self, value: T) -> str:
-        now = self._clock()
+    def _remove_expired(self) -> None:
         # Items are in the order of their expiry, because every lifetime is the same.
         while self._items:
             oldest = next(iter(self._items))
-            if self._items[oldest][0] > now:
+            if self._items[oldest][0] > self._clock():
                 break
-            del self._items[oldest]
+            _, value = self._items.pop(oldest)
+            if self._remember_unused:
+                self._unused.append(value)
+
+    def take_unused(self) -> list[T]:
+        """Returns the values that expired and were never taken. Each one is returned once."""
+        self._remove_expired()
+        unused, self._unused = self._unused, []
+        return unused
+
+    def add(self, value: T) -> str:
+        self._remove_expired()
         if len(self._items) >= self._max_items:
             raise StoreFullError
         key = secrets.token_urlsafe(32)
-        self._items[key] = (now + self._lifetime, value)
+        self._items[key] = (self._clock() + self._lifetime, value)
         return key
 
     def peek(self, key: str) -> T | None:
@@ -41,5 +58,6 @@ class SingleUseStore[T]:
 
     def take(self, key: str) -> T | None:
         value = self.peek(key)
-        self._items.pop(key, None)
+        if value is not None:
+            del self._items[key]
         return value

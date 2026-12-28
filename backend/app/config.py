@@ -21,12 +21,17 @@ class Settings(BaseSettings):
 
     login_limit: str = "10/minute"
     signup_limit: str = "10/minute"
+    lookup_limit: str = "30/minute"
     recovery_limit: str = "10/minute"
     upload_limit: str = "60/minute"
     general_limit: str = "1200/minute"
 
-    storage_limit_bytes: int = 2 * 1024**3
+    # For sign-ups without an invite, in the whole system.
+    max_new_accounts_per_hour: int = 30
+    max_waiting_accounts: int = 20
+
     invite_lifetime: timedelta = timedelta(days=7)
+    sign_up_state_seconds: float = 600
     pending_account_lifetime: timedelta = timedelta(hours=1)
     session_lifetime: timedelta = timedelta(hours=8)
     upload_lifetime: timedelta = timedelta(hours=24)

@@ -44,6 +44,13 @@ Share = Annotated[Binary, Field(min_length=33, max_length=33)]
 PublicKey = Annotated[Binary, Field(min_length=65, max_length=65)]
 WrappedKey = Annotated[Binary, Field(min_length=113, max_length=113)]
 EncryptedRecord = Annotated[Binary, Field(min_length=29, max_length=1024)]
+# Room for the keys of several hundred people.
+KnownKeysRecord = Annotated[Binary, Field(min_length=29, max_length=192 * 1024)]
 OpaqueText = Annotated[str, Field(min_length=1, max_length=1024)]
 Token = Annotated[str, Field(min_length=43, max_length=43)]
 Username = Annotated[str, AfterValidator(normalize_username)]
+
+
+class RecoveryProof(Message):
+    username: Username
+    recovery_proof: Hash

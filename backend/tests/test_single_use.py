@@ -39,3 +39,17 @@ def test_the_number_of_waiting_values_is_limited() -> None:
         store.add(3)
     clock.now = 60
     store.add(3)
+
+
+def test_values_that_were_never_taken_can_be_counted() -> None:
+    clock = Clock()
+    store = SingleUseStore[str](60, 10, clock, remember_unused=True)
+    store.take(store.add("used"))
+    late = store.add("late")
+    store.add("forgotten")
+    assert store.take_unused() == []
+    clock.now = 60
+    assert store.take(late) is None
+    store.add("new")
+    assert store.take_unused() == ["late", "forgotten"]
+    assert store.take_unused() == []

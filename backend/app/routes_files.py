@@ -1,3 +1,4 @@
+import time
 from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID, uuid4
@@ -8,9 +9,10 @@ from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.access import FileUser, Sender, ServicesDep, User, limited
+from app.access import FileUser, ServicesDep, User, limited
+from app.app_settings import read_settings
 from app.audit import audit
-from app.cleanup import purge_file
+from app.cleanup import DOWNLOAD_SECONDS, purge_file
 from app.config import NODE_NAMES
 from app.errors import ApiError
 from app.file_format import (
@@ -25,6 +27,7 @@ from app.file_format import (
     file_hash,
 )
 from app.messages import Binary, Hash, Message, PublicKey, Username, WrappedKey
+from app.services import Services
 from app.storage import load_chunk, save_chunk
 
 router = APIRouter(prefix="/api")
@@ -42,23 +45,33 @@ class UploadStarted(Message):
 
 
 @router.post("/uploads", status_code=201, dependencies=[Depends(limited("upload"))])
-async def start_upload(body: UploadRequest, sender: Sender, services: ServicesDep) -> UploadStarted:
+async def start_upload(
+    body: UploadRequest, sender: FileUser, services: ServicesDep
+) -> UploadStarted:
     started = UploadStarted(upload_id=uuid4(), file_id=uuid4())
     stored_size = encrypted_size(body.size)
     async with services.engine.begin() as connection:
-        # Locks the user, so two uploads at once cannot both take the last free space.
-        await connection.execute(
-            text("SELECT 1 FROM users WHERE id = :id FOR UPDATE"), {"id": sender.id}
-        )
-        used = await connection.scalar(
-            text("""
-                SELECT coalesce(sum(stored_size), 0) FROM files
-                WHERE owner_id = :id AND state <> 'deleting'
-            """),
-            {"id": sender.id},
-        )
-        if int(used or 0) + stored_size > services.settings.storage_limit_bytes:
+        # The lock makes uploads start one after the other, so two of them cannot both take
+        # the last free space.
+        limits = await read_settings(connection, lock=True)
+        # Deleted files count for the system until every node has removed its pieces.
+        used = (
+            await connection.execute(
+                text("""
+                    SELECT coalesce(sum(f.stored_size), 0) AS total,
+                        coalesce(sum(f.stored_size) FILTER (
+                            WHERE f.owner_id = :id AND f.state <> 'deleting'), 0) AS own,
+                        (SELECT storage_limit FROM users WHERE id = :id) AS own_limit
+                    FROM files f
+                """),
+                {"id": sender.id},
+            )
+        ).one()
+        own_limit = limits.user_storage_limit if used.own_limit is None else used.own_limit
+        if used.own + stored_size > own_limit:
             raise ApiError(413, "storage_limit_reached")
+        if used.total + stored_size > limits.total_storage_limit:
+            raise ApiError(507, "system_full")
         await connection.execute(
             text("""
                 INSERT INTO files (id, owner_id, size, stored_size, chunks)
@@ -127,7 +140,7 @@ class ChunkSaved(Message):
 
 @router.put("/uploads/{upload_id}/chunks/{number}")
 async def upload_chunk(
-    upload_id: UUID, number: ChunkNumber, request: Request, sender: Sender, services: ServicesDep
+    upload_id: UUID, number: ChunkNumber, request: Request, sender: FileUser, services: ServicesDep
 ) -> ChunkSaved:
     async with services.engine.connect() as connection:
         upload = await _open_upload(connection, upload_id, sender)
@@ -148,7 +161,7 @@ class UploadFinish(Message):
 
 @router.post("/uploads/{upload_id}/finish", status_code=204)
 async def finish_upload(
-    upload_id: UUID, body: UploadFinish, sender: Sender, services: ServicesDep
+    upload_id: UUID, body: UploadFinish, sender: FileUser, services: ServicesDep
 ) -> None:
     padded = len(body.encrypted_details) - TAG_BYTES
     if padded <= 0 or padded % DETAILS_BLOCK:
@@ -181,7 +194,40 @@ async def finish_upload(
             text("UPDATE uploads SET finished_at = now() WHERE id = :id"), {"id": upload_id}
         )
         await _save_key(connection, upload.file_id, sender.id, sender.id, body.wrapped_key)
-        await audit(connection, "file.uploaded", actor=sender.id, target=upload.file_id)
+        await _audit_file(connection, "file.uploaded", sender, upload.file_id)
+
+
+@router.delete("/uploads/{upload_id}", status_code=204)
+async def cancel_upload(upload_id: UUID, sender: FileUser, services: ServicesDep) -> None:
+    async with services.engine.begin() as connection:
+        upload = await _open_upload(connection, upload_id, sender, "FOR UPDATE OF f")
+        cancelled = await connection.scalar(
+            text("""
+                UPDATE files SET state = 'deleting'
+                WHERE id = :id AND state = 'uploading' RETURNING id
+            """),
+            {"id": upload.file_id},
+        )
+        if cancelled is None:
+            # Another request finished it while this one waited for the lock.
+            raise ApiError(409, "upload_finished")
+        await _audit_file(connection, "upload.cancelled", sender, upload.file_id)
+    await purge_file(services, upload.file_id)
+
+
+async def _audit_file(
+    connection: AsyncConnection,
+    action: str,
+    actor: User,
+    file_id: UUID,
+    receiver: UUID | None = None,
+) -> None:
+    """The size is the readable size of the file. Its name is unknown to the server."""
+    size = await connection.scalar(text("SELECT size FROM files WHERE id = :id"), {"id": file_id})
+    details: dict[str, str | int] = {"size": size or 0}
+    if receiver:
+        details["receiver"] = str(receiver)
+    await audit(connection, action, actor=actor.id, target=file_id, details=details)
 
 
 async def _save_key(
@@ -209,6 +255,8 @@ class FileEntry(Message):
     sender_public_key: PublicKey
     # The nodes without their piece, once for each different case among the chunks.
     missing_pieces: list[list[str]]
+    # The other people with access. Only the owner sees them.
+    shared_with: list[str]
 
 
 @router.get("/files")
@@ -222,7 +270,13 @@ async def list_files(user: FileUser, services: ServicesDep) -> list[FileEntry]:
                     ARRAY(
                         SELECT DISTINCT string_agg(p.node::text, ',' ORDER BY p.node)
                         FROM pieces p WHERE p.file_id = f.id AND NOT p.stored GROUP BY p.number
-                    ) AS gaps
+                    ) AS gaps,
+                    ARRAY(
+                        SELECT r.username FROM file_keys other
+                        JOIN users r ON r.id = other.receiver_id
+                        WHERE other.file_id = f.id AND f.owner_id = :user AND r.id <> :user
+                        ORDER BY r.username
+                    ) AS shared_with
                 FROM file_keys k
                 JOIN files f ON f.id = k.file_id
                 JOIN users u ON u.id = k.sender_id
@@ -239,6 +293,16 @@ async def list_files(user: FileUser, services: ServicesDep) -> list[FileEntry]:
         return entries
 
 
+def _is_new_download(services: Services, user_id: UUID, file_id: UUID, number: int) -> bool:
+    """Also true for a later chunk, so nobody avoids the log by leaving out the first one."""
+    now = time.monotonic()
+    last = services.recent_downloads.get((user_id, file_id))
+    if number and last is not None and now - last < DOWNLOAD_SECONDS:
+        return False
+    services.recent_downloads[(user_id, file_id)] = now
+    return True
+
+
 @router.get("/files/{file_id}/chunks/{number}")
 async def download_chunk(
     file_id: UUID, number: ChunkNumber, user: FileUser, services: ServicesDep
@@ -253,8 +317,8 @@ async def download_chunk(
         )
         if chunks is None or number >= chunks:
             raise ApiError(404, "not_found")
-        if number == 0:
-            await audit(connection, "file.download_started", actor=user.id, target=file_id)
+        if _is_new_download(services, user.id, file_id, number):
+            await _audit_file(connection, "file.download_started", user, file_id)
     async with services.chunk_slots:
         chunk = await load_chunk(services, file_id, number)
     return Response(
@@ -263,7 +327,7 @@ async def download_chunk(
 
 
 @router.delete("/files/{file_id}", status_code=204)
-async def delete_file(file_id: UUID, sender: Sender, services: ServicesDep) -> None:
+async def delete_file(file_id: UUID, sender: FileUser, services: ServicesDep) -> None:
     async with services.engine.begin() as connection:
         deleted = await connection.scalar(
             text("""
@@ -275,7 +339,7 @@ async def delete_file(file_id: UUID, sender: Sender, services: ServicesDep) -> N
         if deleted is None:
             raise ApiError(404, "not_found")
         await connection.execute(text("DELETE FROM file_keys WHERE file_id = :id"), {"id": file_id})
-        await audit(connection, "file.deleted", actor=sender.id, target=file_id)
+        await _audit_file(connection, "file.deleted", sender, file_id)
     # If a node is down, the cleanup task tries again.
     await purge_file(services, file_id)
 
@@ -286,14 +350,14 @@ class Receiver(Message):
     public_key: PublicKey
 
 
-@router.get("/receivers/{username}")
-async def find_receiver(username: Username, _: Sender, services: ServicesDep) -> Receiver:
+@router.get("/receivers/{username}", dependencies=[Depends(limited("lookup"))])
+async def find_receiver(username: Username, _: FileUser, services: ServicesDep) -> Receiver:
     async with services.engine.connect() as connection:
         row = (
             await connection.execute(
                 text("""
                     SELECT id AS user_id, username, public_key FROM users
-                    WHERE username = :username AND state = 'active' AND role <> 'admin'
+                    WHERE username = :username AND state = 'active' AND role = 'user'
                 """),
                 {"username": username},
             )
@@ -322,7 +386,7 @@ class ShareEntry(Message):
 
 
 @router.get("/files/{file_id}/shares")
-async def list_shares(file_id: UUID, sender: Sender, services: ServicesDep) -> list[ShareEntry]:
+async def list_shares(file_id: UUID, sender: FileUser, services: ServicesDep) -> list[ShareEntry]:
     async with services.engine.begin() as connection:
         await _lock_own_file(connection, file_id, sender)
         rows = await connection.execute(
@@ -343,7 +407,7 @@ class ShareRequest(Message):
 
 @router.post("/files/{file_id}/shares", status_code=204)
 async def share_file(
-    file_id: UUID, body: ShareRequest, sender: Sender, services: ServicesDep
+    file_id: UUID, body: ShareRequest, sender: FileUser, services: ServicesDep
 ) -> None:
     try:
         async with services.engine.begin() as connection:
@@ -351,22 +415,21 @@ async def share_file(
             receiver = await connection.scalar(
                 text("""
                     SELECT 1 FROM users
-                    WHERE id = :id AND state = 'active' AND role <> 'admin' FOR SHARE
+                    WHERE id = :id AND state = 'active' AND role = 'user' FOR SHARE
                 """),
                 {"id": body.receiver_id},
             )
             if not receiver:
                 raise ApiError(404, "receiver_not_found")
             await _save_key(connection, file_id, sender.id, body.receiver_id, body.wrapped_key)
-            details: dict[str, str | int] = {"receiver": str(body.receiver_id)}
-            await audit(connection, "file.shared", actor=sender.id, target=file_id, details=details)
+            await _audit_file(connection, "file.shared", sender, file_id, body.receiver_id)
     except IntegrityError:
         raise ApiError(409, "already_shared") from None
 
 
 @router.delete("/files/{file_id}/shares/{receiver_id}", status_code=204)
 async def remove_share(
-    file_id: UUID, receiver_id: UUID, sender: Sender, services: ServicesDep
+    file_id: UUID, receiver_id: UUID, sender: FileUser, services: ServicesDep
 ) -> None:
     async with services.engine.begin() as connection:
         await _lock_own_file(connection, file_id, sender)
@@ -381,7 +444,4 @@ async def remove_share(
         )
         if not removed:
             raise ApiError(404, "not_found")
-        details: dict[str, str | int] = {"receiver": str(receiver_id)}
-        await audit(
-            connection, "file.share_removed", actor=sender.id, target=file_id, details=details
-        )
+        await _audit_file(connection, "file.share_removed", sender, file_id, receiver_id)

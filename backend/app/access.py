@@ -20,7 +20,7 @@ from app.services import Services
 SESSION_COOKIE = "session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
-Role = Literal["admin", "sender", "receiver"]
+Role = Literal["admin", "user"]
 
 
 @dataclass(frozen=True)
@@ -54,6 +54,7 @@ class RequestLimits:
         self._limits: dict[str, RateLimitItem] = {
             "login": parse(settings.login_limit),
             "signup": parse(settings.signup_limit),
+            "lookup": parse(settings.lookup_limit),
             "recovery": parse(settings.recovery_limit),
             "upload": parse(settings.upload_limit),
             "general": parse(settings.general_limit),
@@ -107,9 +108,9 @@ async def current_user(request: Request, services: ServicesDep) -> User:
 CurrentUser = Annotated[User, Depends(current_user)]
 
 
-def require(*roles: Role) -> Callable[[User], Awaitable[User]]:
+def require(role: Role) -> Callable[[User], Awaitable[User]]:
     async def check(user: CurrentUser) -> User:
-        if user.role not in roles:
+        if user.role != role:
             raise ApiError(403, "not_allowed")
         return user
 
@@ -117,5 +118,4 @@ def require(*roles: Role) -> Callable[[User], Awaitable[User]]:
 
 
 Admin = Annotated[User, Depends(require("admin"))]
-Sender = Annotated[User, Depends(require("sender"))]
-FileUser = Annotated[User, Depends(require("sender", "receiver"))]
+FileUser = Annotated[User, Depends(require("user"))]

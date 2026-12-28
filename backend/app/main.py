@@ -7,7 +7,13 @@ from fastapi import APIRouter, Depends, FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app import routes_accounts, routes_admin, routes_files
+from app import (
+    routes_accounts,
+    routes_admin,
+    routes_files,
+    routes_passwords,
+    routes_signup,
+)
 from app.access import RequestLimits, check_origin, forbid_caching, limited
 from app.cleanup import clean_up_forever
 from app.config import NODE_NAMES, Settings
@@ -89,6 +95,12 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.limits = RequestLimits(settings)
     app.add_exception_handler(ApiError, _refuse)
     app.add_exception_handler(RequestValidationError, _refuse_bad_request)
-    for module in (routes_accounts, routes_admin, routes_files):
+    for module in (
+        routes_accounts,
+        routes_admin,
+        routes_files,
+        routes_passwords,
+        routes_signup,
+    ):
         app.include_router(module.router)
     return app

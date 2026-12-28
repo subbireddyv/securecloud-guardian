@@ -17,6 +17,7 @@ pytestmark = pytest.mark.anyio
 PUBLIC = {
     "GET /api/health/live",
     "GET /api/health/ready",
+    "GET /api/signup",
     "POST /api/signup/start",
     "POST /api/signup/finish",
     "POST /api/signup/activate",
@@ -26,23 +27,36 @@ PUBLIC = {
     "POST /api/recovery/password",
     "POST /api/recovery/finish",
 }
-EVERYONE: set[Role] = {"admin", "sender", "receiver"}
+EVERYONE: set[Role] = {"admin", "user"}
 PROTECTED: dict[str, set[Role]] = {
     "POST /api/logout": EVERYONE,
+    "GET /api/account": EVERYONE,
+    "POST /api/password/start": EVERYONE,
+    "POST /api/password/finish": EVERYONE,
+    "GET /api/known-keys": {"user"},
+    "PUT /api/known-keys": {"user"},
+    "GET /api/overview": {"admin"},
+    "GET /api/settings": {"admin"},
+    "PUT /api/settings": {"admin"},
+    "GET /api/invites": {"admin"},
     "POST /api/invites": {"admin"},
+    "DELETE /api/invites/{invite_id}": {"admin"},
     "GET /api/users": {"admin"},
     "POST /api/users/{user_id}/disable": {"admin"},
+    "POST /api/users/{user_id}/enable": {"admin"},
+    "PUT /api/users/{user_id}/space-limit": {"admin"},
     "GET /api/audit": {"admin"},
-    "GET /api/receivers/{username}": {"sender"},
-    "POST /api/uploads": {"sender"},
-    "PUT /api/uploads/{upload_id}/chunks/{number}": {"sender"},
-    "POST /api/uploads/{upload_id}/finish": {"sender"},
-    "GET /api/files": {"sender", "receiver"},
-    "GET /api/files/{file_id}/chunks/{number}": {"sender", "receiver"},
-    "DELETE /api/files/{file_id}": {"sender"},
-    "GET /api/files/{file_id}/shares": {"sender"},
-    "POST /api/files/{file_id}/shares": {"sender"},
-    "DELETE /api/files/{file_id}/shares/{receiver_id}": {"sender"},
+    "GET /api/receivers/{username}": {"user"},
+    "POST /api/uploads": {"user"},
+    "PUT /api/uploads/{upload_id}/chunks/{number}": {"user"},
+    "DELETE /api/uploads/{upload_id}": {"user"},
+    "POST /api/uploads/{upload_id}/finish": {"user"},
+    "GET /api/files": {"user"},
+    "GET /api/files/{file_id}/chunks/{number}": {"user"},
+    "DELETE /api/files/{file_id}": {"user"},
+    "GET /api/files/{file_id}/shares": {"user"},
+    "POST /api/files/{file_id}/shares": {"user"},
+    "DELETE /api/files/{file_id}/shares/{receiver_id}": {"user"},
 }
 CHANGING = [route for route in [*PUBLIC, *PROTECTED] if not route.startswith("GET")]
 
@@ -50,7 +64,9 @@ CHANGING = [route for route in [*PUBLIC, *PROTECTED] if not route.startswith("GE
 async def call(client: httpx.AsyncClient, route: str, **options: Any) -> httpx.Response:
     method, path = route.split(" ")
     parts = {"number": "0", "username": "somebody"}
-    ids = dict.fromkeys(("user_id", "upload_id", "file_id", "receiver_id"), str(uuid4()))
+    ids = dict.fromkeys(
+        ("user_id", "invite_id", "upload_id", "file_id", "receiver_id"), str(uuid4())
+    )
     return await client.request(method, path.format(**parts, **ids), json={}, **options)
 
 
@@ -90,7 +106,7 @@ async def test_roles(new_person: NewPerson, route: str) -> None:
 @pytest.mark.parametrize("route", CHANGING)
 @pytest.mark.parametrize("origin", ["http://localhost:8080", "https://localhost:8090", "null", ""])
 async def test_changes_from_another_origin(new_person: NewPerson, route: str, origin: str) -> None:
-    roles = PROTECTED.get(route, {"sender"})
+    roles = PROTECTED.get(route, {"user"})
     person = await new_person(next(iter(roles)))
     if origin:
         reply = await call(person.client, route, headers={"Origin": origin})
@@ -101,7 +117,7 @@ async def test_changes_from_another_origin(new_person: NewPerson, route: str, or
 
 
 async def test_another_users_file(new_person: NewPerson) -> None:
-    owner, other, receiver = [await new_person(r) for r in ("sender", "sender", "receiver")]
+    owner, other, receiver = [await new_person("user") for _ in range(3)]
     ready = await upload_file(owner)
     open_upload = await start_upload(owner)
     file = f"/api/files/{ready.file_id}"
@@ -109,6 +125,7 @@ async def test_another_users_file(new_person: NewPerson) -> None:
 
     assert (await share(other, ready, receiver)).status_code == 404
     assert (await send_chunk(other, open_upload)).status_code == 404
+    assert (await other.client.delete(upload)).status_code == 404
     finish = await other.client.post(f"{upload}/finish", json=open_upload.finish_body())
     assert finish.status_code == 404
     for person in (other, receiver):
@@ -120,12 +137,12 @@ async def test_another_users_file(new_person: NewPerson) -> None:
 
 
 async def test_a_receiver_cannot_change_a_shared_file(new_person: NewPerson) -> None:
-    owner, second, third = [await new_person("sender") for _ in range(3)]
+    owner, second, third = [await new_person("user") for _ in range(3)]
     upload = await upload_file(owner)
     assert (await share(owner, upload, second)).status_code == 204
     file = f"/api/files/{upload.file_id}"
     assert (await second.client.get(f"{file}/chunks/0")).status_code == 200
-    # This receiver is also a sender, so only the ownership check can stop these.
+    # Every user may share, so only the ownership check can stop these.
     assert (await share(second, upload, third)).status_code == 404
     assert (await second.client.get(f"{file}/shares")).status_code == 404
     assert (await second.client.delete(f"{file}/shares/{second.id}")).status_code == 404
@@ -153,7 +170,7 @@ async def test_request_limits(anyone: httpx.AsyncClient) -> None:
 
 
 async def test_replies_are_never_cached(new_person: NewPerson) -> None:
-    person = await new_person("sender")
+    person = await new_person("user")
     upload = await upload_file(person)
     for path in ("/api/files", f"/api/files/{upload.file_id}/chunks/0"):
         assert (await person.client.get(path)).headers["Cache-Control"] == "no-store"

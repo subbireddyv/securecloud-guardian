@@ -57,6 +57,9 @@ def test_can_add_and_read_audit_entries(connection: Connection) -> None:
         "UPDATE chunks SET sha256 = ''",
         "UPDATE pieces SET sha256 = ''",
         "UPDATE uploads SET expires_at = now()",
+        "UPDATE users SET created_at = now()",
+        "INSERT INTO app_settings DEFAULT VALUES",
+        "DELETE FROM app_settings",
     ],
 )
 def test_other_changes_are_refused(connection: Connection, statement: str) -> None:

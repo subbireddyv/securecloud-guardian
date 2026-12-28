@@ -28,7 +28,7 @@ const downloadAll = () =>
     const names: string[] = [];
     for (const file of await session.listFiles()) {
       const { details } = await session.download(file);
-      names.push(details.name + (file.needsRepair ? "!" : ""));
+      names.push(details.name + (file.missingPieces.length ? "!" : ""));
     }
     return names.sort();
   });

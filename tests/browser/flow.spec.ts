@@ -87,7 +87,7 @@ test("a file can be uploaded, listed and downloaded", async () => {
       const { session, api } = window as unknown as TestPage;
       const content = new Uint8Array(size).fill(65);
       content.set(new TextEncoder().encode(marker), size - 40);
-      const progress: number[] = [];
+      const progress: unknown[] = [];
       const file = new Blob([content], { type: "text/plain" });
       const id = await session.upload(file, name, (done) => progress.push(done));
       const [listed] = await session.listFiles();
@@ -109,7 +109,14 @@ test("a file can be uploaded, listed and downloaded", async () => {
     [FILE_NAME, MARKER, SIZE] as const,
   );
   expect(result.details).toEqual({ name: FILE_NAME, type: "text/plain", size: SIZE, chunks: 2 });
-  expect(result.progress).toEqual([1, 2]);
+  const nodes = (count: number) =>
+    Object.fromEntries([1, 2, 3, 4, 5].map((node) => [`node${String(node)}`, count]));
+  expect(result.progress).toEqual([
+    { chunks: 2, locked: 1, stored: 0, piecesOn: {} },
+    { chunks: 2, locked: 1, stored: 1, piecesOn: nodes(1) },
+    { chunks: 2, locked: 2, stored: 1, piecesOn: nodes(1) },
+    { chunks: 2, locked: 2, stored: 2, piecesOn: nodes(2) },
+  ]);
   expect(result.same).toBe(true);
   fileId = result.id;
   saveState({ ...result, details: "", same: "", progress: "" } as never, true);

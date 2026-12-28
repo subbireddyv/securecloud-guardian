@@ -35,9 +35,11 @@ test("the policy allows WebAssembly but no eval or inline scripts", async ({ req
 
 test("the login library works under the policy", async ({ page }) => {
   const problems = await recordProblems(page);
-  await page.goto("/");
-  await expect(page.getByText("Login library: ready")).toBeVisible();
-  await expect(page.getByText("All services are up.")).toBeVisible();
+  await page.goto("/files");
+  await page.getByLabel("Username").fill("nobody-here");
+  await page.getByLabel("Password", { exact: true }).fill("wrong");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("The username or password is wrong.")).toBeVisible();
   expect(await violations(page)).toEqual([]);
   expect(problems).toEqual([]);
 });

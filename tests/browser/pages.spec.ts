@@ -305,7 +305,8 @@ test("a file that the browser lost is not saved, and the page says what to do", 
   const waiting = page.waitForEvent("download");
   await download.click();
   expect((await waiting).suggestedFilename()).toBe("lost.txt");
-  await expect(row(page, "lost.txt").getByRole("alert")).toHaveCount(0);
+  await expect(row(page, "lost.txt").getByRole("alert")).toBeEmpty();
+  await deleteFile(page, "lost.txt");
 });
 
 test("an ended session leads back to the login with a reason", async ({ page }) => {

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +15,24 @@ class Settings(BaseSettings):
     database_name: str = "guardian"
     auth_url: str = "http://auth:8000"
     check_timeout_seconds: float = 2.0
+
+    # The address in the browser. Requests that change something must come from it.
+    allowed_origin: str = "http://localhost:8090"
+
+    login_limit: str = "10/minute"
+    signup_limit: str = "10/minute"
+    recovery_limit: str = "10/minute"
+    upload_limit: str = "60/minute"
+    general_limit: str = "1200/minute"
+
+    storage_limit_bytes: int = 2 * 1024**3
+    invite_lifetime: timedelta = timedelta(days=7)
+    pending_account_lifetime: timedelta = timedelta(hours=1)
+    session_lifetime: timedelta = timedelta(hours=8)
+    upload_lifetime: timedelta = timedelta(hours=24)
+    login_state_seconds: float = 60
+    recovery_state_seconds: float = 600
+    cleanup_interval_seconds: float = 60
 
     def read_secret(self, name: str) -> str:
         value = (self.secrets_dir / name).read_text(encoding="ascii").strip()

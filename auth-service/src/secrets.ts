@@ -7,13 +7,15 @@ import * as opaque from "@serenity-kit/opaque";
 export const NODE_NAMES = ["node1", "node2", "node3", "node4", "node5"];
 
 // User IDs of the programs that read each volume. They match the Dockerfiles.
-const READER = { db: 999, backend: 10001, auth: 1000, node: 10002 };
+const READER = { db: 999, backend: 10001, auth: 1000, node: 10002, activity: 10003 };
 
 interface SecretFile {
   volume: string;
   name: string;
   value: string;
   reader: number;
+  /** Secrets that came with a later version. An older installation gets them all at once. */
+  addedLater?: string;
 }
 
 function newToken(): string {
@@ -37,6 +39,18 @@ export async function planSecrets(): Promise<SecretFile[]> {
       reader: READER.auth,
     },
   ];
+  const activityPassword = newToken();
+  const addedLater = "activity";
+  files.push(
+    { volume: "db", name: "activity_password", value: activityPassword, reader: READER.db, addedLater },
+    {
+      volume: "activity",
+      name: "activity_password",
+      value: activityPassword,
+      reader: READER.activity,
+      addedLater,
+    },
+  );
   for (const node of NODE_NAMES) {
     const value = newToken();
     files.push({ volume: node, name: "node_token", value, reader: READER.node });
@@ -54,14 +68,21 @@ async function hasContent(path: string): Promise<boolean> {
   }
 }
 
-export async function createSecrets(root: string): Promise<"created" | "kept"> {
+export async function createSecrets(root: string): Promise<"created" | "added" | "kept"> {
   const files = await planSecrets();
   const paths = files.map((file) => join(root, file.volume, file.name));
   const present = await Promise.all(paths.map(hasContent));
 
   if (present.every(Boolean)) return "kept";
-  if (present.some(Boolean)) {
-    const missing = files.filter((_, i) => !present[i]).map((f) => `${f.volume}/${f.name}`);
+  // A group from a later version may be missing, but only as a whole.
+  const isNewGroup = ({ addedLater }: SecretFile) =>
+    addedLater !== undefined &&
+    files.every((file, i) => file.addedLater !== addedLater || !present[i]);
+  const missing = files
+    .filter((file, i) => !present[i] && !isNewGroup(file))
+    .map((file) => `${file.volume}/${file.name}`);
+  const isFirstStart = !present.some(Boolean);
+  if (missing.length > 0 && !isFirstStart) {
     throw new Error(
       `Some secrets are missing: ${missing.join(", ")}. ` +
         "New ones would not match the existing data, so nothing was changed.",
@@ -70,9 +91,10 @@ export async function createSecrets(root: string): Promise<"created" | "kept"> {
 
   const isRoot = process.getuid?.() === 0;
   for (const [i, file] of files.entries()) {
+    if (present[i]) continue;
     const path = paths[i] as string;
     await writeFile(path, file.value, { mode: 0o400 });
     if (isRoot) await chown(path, file.reader, file.reader);
   }
-  return "created";
+  return isFirstStart ? "created" : "added";
 }

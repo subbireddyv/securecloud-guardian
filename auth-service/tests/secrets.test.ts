@@ -12,7 +12,7 @@ const read = (path: string) => readFile(join(root, path), "utf8");
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "secrets-"));
-  for (const volume of ["db", "migrate", "backend", "auth", ...NODE_NAMES]) {
+  for (const volume of ["db", "migrate", "backend", "auth", "activity", ...NODE_NAMES]) {
     await mkdir(join(root, volume));
   }
 });
@@ -20,12 +20,14 @@ beforeEach(async () => {
 test("each service gets only the secrets it needs", async () => {
   assert.equal(await createSecrets(root), "created");
   assert.deepEqual((await readdir(join(root, "db"))).sort(), [
+    "activity_password",
     "admin_password",
     "app_password",
     "owner_password",
   ]);
   assert.deepEqual(await readdir(join(root, "migrate")), ["owner_password"]);
   assert.deepEqual(await readdir(join(root, "auth")), ["opaque_setup"]);
+  assert.deepEqual(await readdir(join(root, "activity")), ["activity_password"]);
   assert.deepEqual((await readdir(join(root, "backend"))).sort(), [
     "app_password",
     ...NODE_NAMES.map((name) => `${name}_token`),
@@ -39,6 +41,7 @@ test("shared secrets match and node tokens are all different", async () => {
   await createSecrets(root);
   assert.equal(await read("db/owner_password"), await read("migrate/owner_password"));
   assert.equal(await read("db/app_password"), await read("backend/app_password"));
+  assert.equal(await read("db/activity_password"), await read("activity/activity_password"));
   const tokens = await Promise.all(NODE_NAMES.map((name) => read(`${name}/node_token`)));
   assert.equal(new Set(tokens).size, NODE_NAMES.length);
   assert.equal(tokens[0], await read("backend/node1_token"));
@@ -63,4 +66,29 @@ test("stops without changes when only some secrets are missing", async () => {
   await assert.rejects(createSecrets(root), /missing: auth\/opaque_setup/);
   assert.equal(await read("db/app_password"), before);
   assert.deepEqual(await readdir(join(root, "auth")), []);
+});
+
+test("an installation without the activity service gets only its secrets", async () => {
+  await createSecrets(root);
+  await rm(join(root, "db/activity_password"));
+  await rm(join(root, "activity/activity_password"));
+  const before = await read("db/app_password");
+  assert.equal(await createSecrets(root), "added");
+  assert.equal(await read("db/app_password"), before);
+  assert.equal(await read("db/activity_password"), await read("activity/activity_password"));
+});
+
+test("stops if only one of the two activity secrets is missing", async () => {
+  await createSecrets(root);
+  await rm(join(root, "db/activity_password"));
+  await assert.rejects(createSecrets(root), /missing: db\/activity_password/);
+});
+
+test("an old installation with a missing secret is not repaired by accident", async () => {
+  await createSecrets(root);
+  for (const path of ["db/activity_password", "activity/activity_password", "auth/opaque_setup"]) {
+    await rm(join(root, path));
+  }
+  await assert.rejects(createSecrets(root), /missing: auth\/opaque_setup/);
+  assert.deepEqual(await readdir(join(root, "activity")), []);
 });

@@ -1,6 +1,6 @@
 import { isEqual, sha256, type Bytes } from "./bytes";
-import { IntegrityError } from "./errors";
-import { decryptChunk, decryptDetails, hashFile, type FileDetails } from "./fileFormat";
+import { IntegrityError, UnreadableError } from "./errors";
+import { CHUNK_SIZE, decryptChunk, decryptDetails, hashFile, type FileDetails } from "./fileFormat";
 import type { FileAccess } from "./fileKey";
 import { deriveAesKey } from "./keys";
 
@@ -8,6 +8,17 @@ export interface DecryptedFile {
   details: FileDetails;
   /** Has no type on purpose. The type in the details was chosen by the sender. */
   content: Blob;
+}
+
+/** Edge sometimes loses a very large Blob. Saving it would then fail without any message. */
+async function checkReadable(content: Blob): Promise<void> {
+  try {
+    for (let start = 0; start < content.size; start += CHUNK_SIZE) {
+      await content.slice(start, start + CHUNK_SIZE).arrayBuffer();
+    }
+  } catch (cause) {
+    throw new UnreadableError("The browser cannot read the unlocked file", { cause });
+  }
 }
 
 /** Decrypts chunks in order. No content is available until finish() has checked everything. */
@@ -72,6 +83,7 @@ export class FileDecryptor {
     if (content.size !== this.#details.size) {
       throw new IntegrityError("The file size does not match its details");
     }
+    await checkReadable(content);
     return { details: this.#details, content };
   }
 }

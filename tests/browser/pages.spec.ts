@@ -283,6 +283,31 @@ test("a large file needs a confirmation, and one over the limit is refused", asy
   await expect(page.getByText("This file is too large.")).toBeVisible();
 });
 
+test("a file that the browser lost is not saved, and the page says what to do", async ({ page }) => {
+  await logIn(page);
+  await choose(page, "lost.txt");
+  const download = row(page, "lost.txt").getByRole("button", { name: "Download" });
+  await expect(download).toBeVisible();
+  const saved: string[] = [];
+  page.on("download", (file) => saved.push(file.suggestedFilename()));
+  await page.evaluate(() => {
+    const w = window as unknown as { read: typeof Blob.prototype.arrayBuffer };
+    w.read = Blob.prototype.arrayBuffer;
+    Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException("lost", "NotReadableError"));
+  });
+  await download.click();
+  await expect(row(page, "lost.txt").getByRole("alert")).toContainText("Nothing was saved. Download it again.");
+  expect(saved).toEqual([]);
+
+  await page.evaluate(() => {
+    Blob.prototype.arrayBuffer = (window as unknown as { read: typeof Blob.prototype.arrayBuffer }).read;
+  });
+  const waiting = page.waitForEvent("download");
+  await download.click();
+  expect((await waiting).suggestedFilename()).toBe("lost.txt");
+  await expect(row(page, "lost.txt").getByRole("alert")).toHaveCount(0);
+});
+
 test("an ended session leads back to the login with a reason", async ({ page }) => {
   await logIn(page);
   await page.context().clearCookies();

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import results from "../src/activityResults.json";
 import { ApiError } from "../src/api/http";
-import { IntegrityError } from "../src/crypto/errors";
+import { IntegrityError, UnreadableError } from "../src/crypto/errors";
 import { nameMatches, nameParts, plainName, realType, savedName } from "../src/fileName";
 import { formatSize } from "../src/format";
 import { describeError } from "../src/messages";
@@ -97,6 +97,7 @@ test.each([
   [new ApiError(502, "server_error"), /server is not answering/],
   [new TypeError("Failed to fetch"), /cannot be reached/],
   [new IntegrityError("details"), /damaged or was changed/],
+  [new UnreadableError("details"), /Nothing was saved\. Download it again\./],
   [new Error("internal details"), /Something went wrong/],
 ])("%s has a clear message", (error, message) => {
   expect(describeError(error)).toMatch(message);

@@ -1,7 +1,7 @@
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 
 import { concat, isEqual, sha256, type Bytes } from "../../src/crypto/bytes";
-import { IntegrityError } from "../../src/crypto/errors";
+import { IntegrityError, UnreadableError } from "../../src/crypto/errors";
 import { FileDecryptor, type DecryptedFile } from "../../src/crypto/fileDecryptor";
 import { FileEncryptor } from "../../src/crypto/fileEncryptor";
 import {
@@ -189,6 +189,19 @@ test("a file of 512 MiB from before the upload limit was lowered can be opened",
   const details = { name: "old", type: "", size: MAX_FILE_SIZE, chunks: 128 };
   const encrypted = await encryptDetails(key, FILE_ID, details);
   await expect(FileDecryptor.create(access, encrypted)).resolves.toBeDefined();
+});
+
+test("a file that the browser can no longer read is not given out", async () => {
+  const file = await encryptFile(sampleBytes(CHUNK_SIZE + 5));
+  const read = vi
+    .spyOn(Blob.prototype, "arrayBuffer")
+    .mockRejectedValue(new DOMException("lost", "NotReadableError"));
+  try {
+    const attempt = decrypt(file.access, file.encryptedDetails, file.chunks);
+    await expect(attempt).rejects.toThrow(UnreadableError);
+  } finally {
+    read.mockRestore();
+  }
 });
 
 describe("encrypting", () => {

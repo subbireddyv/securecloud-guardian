@@ -1,5 +1,5 @@
 import { ApiError } from "./api";
-import { IntegrityError, KeyChangedError, RecoveryCodeError } from "./crypto/errors";
+import { IntegrityError, KeyChangedError, RecoveryCodeError, UnreadableError } from "./crypto/errors";
 
 const MESSAGES: Record<string, string> = {
   login_failed: "Wrong username or password.",
@@ -31,6 +31,9 @@ const MESSAGES: Record<string, string> = {
 export function describeError(error: unknown): string {
   if (error instanceof IntegrityError) {
     return "This file is damaged or was changed, so it was not opened. Nothing was saved.";
+  }
+  if (error instanceof UnreadableError) {
+    return "Your browser lost the unlocked file before it was saved. Nothing was saved. Download it again.";
   }
   if (error instanceof KeyChangedError) {
     return "The key of this person has changed. Nothing was shared.";

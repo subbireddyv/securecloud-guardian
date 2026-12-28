@@ -1,0 +1,152 @@
+/* Only for the demo: its bar at the bottom, the sample accounts and the view into the nodes. */
+:root {
+  --demo-bar: 7rem;
+  scroll-padding-bottom: var(--demo-bar);
+}
+
+.demo-bar {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.75rem clamp(1rem, 2.5vw, 1.875rem);
+  font-size: 0.875rem;
+  background: var(--raised);
+  border-top: 1px solid var(--sky);
+}
+
+.demo-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.demo-open {
+  display: none;
+}
+
+.demo-controls,
+.demo-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.demo-bar .button {
+  min-height: 2.5rem;
+  padding: 0.375rem 0.875rem;
+}
+
+.demo-nodes {
+  margin-right: auto;
+}
+
+.demo-nodes button {
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--good);
+  border-radius: 0.625rem;
+  cursor: pointer;
+}
+
+.demo-nodes button span {
+  font-weight: 600;
+  color: var(--good);
+}
+
+.demo-nodes [aria-checked="false"] {
+  border: 1px dashed var(--bad);
+}
+
+.demo-nodes [aria-checked="false"] span {
+  color: var(--bad);
+}
+
+/* The parts of the real layout that fill the window leave room for the bar. */
+.app-layout {
+  min-height: calc(100vh - var(--demo-bar));
+}
+
+.sidebar {
+  height: calc(100vh - var(--demo-bar));
+}
+
+.drawer .sidebar {
+  height: 100dvh;
+}
+
+.demo-accounts {
+  display: grid;
+  gap: 0.625rem;
+  margin: 1.25rem 0;
+}
+
+.demo-accounts button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.875rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.875rem 1rem;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: var(--raised);
+  border: 1px solid var(--control);
+  border-radius: 0.875rem;
+  cursor: pointer;
+}
+
+.demo-accounts button:hover {
+  border-color: var(--sky);
+}
+
+.demo-accounts .avatar {
+  grid-row: span 2;
+}
+
+.demo-inside {
+  display: grid;
+  gap: 1.25rem;
+  max-height: 45vh;
+  margin: 1rem 0;
+  overflow-y: auto;
+}
+
+.demo-inside dl {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.demo-inside dl div {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 0.75rem;
+}
+
+.demo-inside dd {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+
+.demo-failed {
+  padding: 2rem;
+}
+
+@media (max-width: 60rem) {
+  .demo-open {
+    display: inline-flex;
+  }
+
+  .demo-controls:not(.is-open) {
+    display: none;
+  }
+}

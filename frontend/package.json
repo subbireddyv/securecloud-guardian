@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "vite build",
+    "build:demo": "vite build --config vite.demo.config.ts",
     "check": "tsc && eslint . && vitest run",
     "check:browser": "vitest run --config vitest.browser.config.ts"
   },
@@ -19,6 +20,7 @@
     "shamir-secret-sharing": "0.0.4"
   },
   "devDependencies": {
+    "@digitaldefiance/reed-solomon-erasure.wasm": "1.0.5",
     "@eslint/js": "10.0.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

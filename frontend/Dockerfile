@@ -17,6 +17,21 @@ CMD ["npm", "run", "check:browser"]
 FROM check AS build
 RUN npm run build
 
+# The demo for GitHub Pages. It is never part of the real website.
+FROM check AS demo-build
+# GitHub Pages shows 404.html for every address without a file, such as /files.
+RUN npm run build:demo && cp dist-demo/index.html dist-demo/404.html
+COPY --from=project LICENSE THIRD_PARTY_LICENSES dist-demo/
+RUN cp src/fonts/geist-LICENSE.txt dist-demo/
+
+FROM scratch AS demo-files
+COPY --from=demo-build /srv/dist-demo /
+
+FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS demo
+COPY nginx.demo.conf /etc/nginx/nginx.conf
+COPY --from=demo-files / /usr/share/nginx/html/securecloud-guardian
+USER nginx
+
 FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS run
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /srv/dist /usr/share/nginx/html

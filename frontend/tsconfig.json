@@ -13,5 +13,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "tests", "vite.config.ts", "vitest.browser.config.ts"]
+  "include": ["src", "demo", "tests", "*.config.ts"]
 }

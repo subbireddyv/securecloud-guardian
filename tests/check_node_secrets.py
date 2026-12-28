@@ -8,6 +8,7 @@ SECRET_NAMES = {
     "admin_password",
     "owner_password",
     "app_password",
+    "activity_password",
     "opaque_setup",
     *(f"node{n}_token" for n in range(1, 6)),
 }
@@ -37,7 +38,7 @@ except OSError:
 else:
     raise AssertionError("the secrets folder is writable")
 
-for host in ("db", "auth"):
+for host in ("db", "auth", "activity"):
     try:
         socket.getaddrinfo(host, None)
     except OSError:

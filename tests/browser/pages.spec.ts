@@ -25,7 +25,7 @@ async function logIn(page: Page, name = "alice", password = readState()["passwor
   await expect(row(page, FIRST)).toBeVisible();
 }
 
-const ADMIN_PAGES = ["Overview", "Users", "Invites", "Storage nodes", "Audit log", "Settings", "Account"];
+const ADMIN_PAGES = ["Overview", "Users", "Invites", "Storage nodes", "Activity warnings", "Audit log", "Settings", "Account"];
 
 /** Uses the side menu, or the menu behind the button on a narrow screen. */
 async function openPage(page: Page, title: string): Promise<void> {

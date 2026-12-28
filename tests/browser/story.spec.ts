@@ -453,7 +453,7 @@ test("an account with an older, weak password still logs in", async ({ browser }
 test("an admin sees only admin pages, and a user sees none", async () => {
   await logIn(admin, "test-admin", readState()["adminPassword"] ?? "", "Overview");
   await expect(menu(admin).getByRole("navigation").getByRole("link")).toHaveText([
-    "Overview", "Users", "Invites", "Storage nodes", "Audit log", "Settings", "Account",
+    "Overview", "Users", "Invites", "Storage nodes", "Activity warnings", "Audit log", "Settings", "Account",
   ]);
   const visit = (page: Page, path: string) =>
     page.evaluate((target) => {
@@ -464,13 +464,13 @@ test("an admin sees only admin pages, and a user sees none", async () => {
     await visit(admin, path);
     await expect(admin.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   }
-  for (const path of ["/admin", "/admin/users", "/admin/invites", "/admin/audit", "/admin/settings"]) {
+  for (const path of ["/admin", "/admin/users", "/admin/invites", "/admin/warnings", "/admin/audit", "/admin/settings"]) {
     await visit(carla, path);
     await expect(carla.getByRole("heading", { level: 1, name: "My files" })).toBeVisible();
   }
   // The server refuses too, whatever the page does.
   const status = (page: Page, path: string) => page.evaluate(async (p) => (await fetch(p)).status, path);
-  for (const path of ["/api/overview", "/api/users", "/api/invites", "/api/audit", "/api/settings"]) {
+  for (const path of ["/api/overview", "/api/users", "/api/invites", "/api/warnings", "/api/audit", "/api/settings"]) {
     expect(await status(carla, path), path).toBe(403);
     expect(await status(admin, path), path).toBe(200);
   }

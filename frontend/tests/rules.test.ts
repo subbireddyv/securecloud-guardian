@@ -6,6 +6,7 @@ import { nameMatches, nameParts, plainName, realType, savedName } from "../src/f
 import { formatSize } from "../src/format";
 import { describeError } from "../src/messages";
 import { fileSafety, nameList, NODES } from "../src/nodes";
+import { isGoodPassword, PASSWORD_RULES } from "../src/passwordRule";
 
 const without = (...down: string[]) => NODES.filter((node) => !down.includes(node));
 
@@ -88,7 +89,7 @@ test.each([
 });
 
 test.each([
-  [new ApiError(401, "login_failed"), /username or password is wrong/],
+  [new ApiError(401, "login_failed"), /^Wrong username or password\.$/],
   [new ApiError(413, "storage_limit_reached"), /no space left/],
   [new ApiError(429, "too_many_requests"), /Too many requests/],
   [new ApiError(503, "not_enough_nodes"), /Not enough storage nodes/],
@@ -109,4 +110,38 @@ test.each([
   ["notes.txt", "photo", false],
 ])("the name %j found with %j: %s", (name, search, found) => {
   expect(nameMatches(name, search)).toBe(found);
+});
+
+const unmet = (password: string, username = "alice") =>
+  PASSWORD_RULES.filter(({ isMet }) => !isMet(password, username)).map(({ id }) => id);
+
+test.each([
+  ["Tr4velling-far", []],
+  ["Sh0rt-pass1", ["length"]],
+  ["tr4velling-far", ["upper"]],
+  ["TR4VELLING-FAR", ["lower"]],
+  ["Travelling-far", ["number"]],
+  ["Tr4vellingsfar", ["special"]],
+  // A space is allowed, but it is not a special character.
+  ["Tr4velling far", ["special"]],
+  ["Ünder-9-brücken", []],
+  ["", ["length", "upper", "lower", "number", "special", "common", "username"]],
+])("the password %j breaks the rules %j", (password, rules) => {
+  expect(unmet(password)).toEqual(rules);
+  expect(isGoodPassword(password, "alice")).toBe(rules.length === 0);
+});
+
+test.each([
+  "Password123!", "P@ssw0rd2024!", "Welcome2024!!", "Qwertyuiop1!", "Admin123456!", "Aaaaaaaaaa1!",
+  "Letmein12345!", "1L0vey0u!!!!!", "Summer2025!!!", "Abc123!Abc123!",
+])("%s is a common password", (password) => {
+  expect(unmet(password)).toEqual(["common"]);
+});
+
+test.each([
+  ["My-Alice-is-9", "alice"],
+  ["xxALICExx-99-a", " Alice "],
+  ["Tall.Tree-77.oak", "tall.tree"],
+])("%j contains the username %j", (password, username) => {
+  expect(unmet(password, username)).toEqual(["username"]);
 });

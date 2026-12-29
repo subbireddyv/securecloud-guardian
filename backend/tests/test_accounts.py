@@ -8,6 +8,7 @@ import httpx
 import pytest
 from sqlalchemy import text
 
+from app.access import Role
 from app.cleanup import clean_up
 from app.messages import encode, normalize_username
 from app.services import Services
@@ -274,6 +275,93 @@ async def test_a_password_change_needs_the_current_password_of_the_same_user(
         "logins": logins_for("username"),
     }
     assert (await other.client.post("/api/password/finish", json=finish)).status_code == 403
+
+
+async def start_new_code(
+    person: Person, answer: str = "right", kinds: tuple[str, ...] = ("username",)
+) -> httpx.Response:
+    body = {
+        "loginId": await start_login(person.client, person.username),
+        "loginFinish": answer,
+        "registrationRequests": requests_for(*kinds),
+    }
+    return await person.client.post("/api/account/recovery-code/start", json=body)
+
+
+async def finish_new_code(person: Person, token: str, *kinds: str) -> httpx.Response:
+    body = {"changeToken": token, **new_records(b"n" * 32, *kinds)}
+    return await person.client.post("/api/account/recovery-code/finish", json=body)
+
+
+async def accepts_code(client: httpx.AsyncClient, person: Person, proof: bytes) -> bool:
+    body = {"loginName": person.username, "recoveryProof": encode(proof)}
+    return (await client.post("/api/recovery/start", json=body)).status_code == 200
+
+
+@pytest.mark.parametrize("role", ["user", "admin"])
+async def test_a_new_recovery_code_replaces_the_old_one(
+    services: Services, anyone: httpx.AsyncClient, new_person: NewPerson, role: Role
+) -> None:
+    contact = new_contact()
+    person = await new_person(role, "active", hashlib.sha256(PROOF).digest(), contact)
+    assert (await person.client.get("/api/account")).json()["recoveryCodeSaved"] is False
+    recovery = await recovery_token(anyone, person)
+    kinds = ("email", "phone")
+    started = await start_new_code(person, kinds=("username", *kinds))
+    assert started.status_code == 200
+    # A page that is closed now changes nothing.
+    assert (await log_in(anyone, person.username)).status_code == 200
+    assert await accepts_code(anyone, person, PROOF)
+
+    token = started.json()["changeToken"]
+    assert (await finish_new_code(person, token, *kinds)).status_code == 204
+    again = await finish_new_code(person, token, *kinds)
+    assert (again.status_code, again.json()) == (403, {"detail": "recovery_code_expired"})
+    assert not await accepts_code(anyone, person, PROOF)
+    assert await accepts_code(anyone, person, b"n" * 32)
+    # A recovery that began with the old code cannot finish.
+    late = {"recoveryToken": recovery, **new_records(b"x" * 32, *kinds)}
+    assert (await anyone.post("/api/recovery/finish", json=late)).status_code == 401
+    # The password is the same, so this session goes on.
+    assert (await person.client.get("/api/account")).json()["recoveryCodeSaved"] is True
+    assert "recovery.code_changed" in await entries(services, person.id)
+
+
+async def test_a_new_recovery_code_needs_the_password_of_the_same_user(
+    services: Services, anyone: httpx.AsyncClient, person: Person, new_person: NewPerson
+) -> None:
+    wrong = await start_new_code(person, "wrong")
+    assert (wrong.status_code, wrong.json()) == (403, {"detail": "password_wrong"})
+    assert await entries(services, person.id) == ["login.failed"]
+    token = (await start_new_code(person)).json()["changeToken"]
+    other = await new_person("user")
+    assert (await finish_new_code(other, token)).status_code == 403
+    assert await accepts_code(anyone, person, PROOF)
+
+
+async def test_a_new_recovery_code_covers_every_name(
+    anyone: httpx.AsyncClient, new_person: NewPerson
+) -> None:
+    contact = new_contact()
+    person = await new_person("user", "active", hashlib.sha256(PROOF).digest(), contact)
+    assert (await start_new_code(person)).status_code == 400
+    started = await start_new_code(person, kinds=("username", "email", "phone"))
+    # Without its new first share, a login by email could no longer open the keys.
+    assert (await finish_new_code(person, started.json()["changeToken"])).status_code == 403
+    assert await accepts_code(anyone, person, PROOF)
+
+
+async def test_a_password_change_and_a_new_code_cannot_overwrite_each_other(
+    anyone: httpx.AsyncClient, person: Person
+) -> None:
+    code = (await start_new_code(person)).json()["changeToken"]
+    second_code = (await start_new_code(person)).json()["changeToken"]
+    password = (await start_password_change(person)).json()["changeToken"]
+    assert (await finish_new_code(person, code)).status_code == 204
+    finish = {"changeToken": password, "logins": logins_for("username")}
+    assert (await person.client.post("/api/password/finish", json=finish)).status_code == 403
+    assert (await finish_new_code(person, second_code)).status_code == 403
+    assert await accepts_code(anyone, person, b"n" * 32)
 
 
 async def test_two_tabs_cannot_overwrite_the_known_keys(person: Person) -> None:

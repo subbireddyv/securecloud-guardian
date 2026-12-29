@@ -37,6 +37,8 @@ PROTECTED: dict[str, set[Role]] = {
     "POST /api/account/delete": EVERYONE,
     "POST /api/password/start": EVERYONE,
     "POST /api/password/finish": EVERYONE,
+    "POST /api/account/recovery-code/start": EVERYONE,
+    "POST /api/account/recovery-code/finish": EVERYONE,
     "GET /api/known-keys": {"user"},
     "PUT /api/known-keys": {"user"},
     "GET /api/overview": {"admin"},

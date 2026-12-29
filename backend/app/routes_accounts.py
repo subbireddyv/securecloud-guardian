@@ -160,6 +160,7 @@ class Account(Message):
     last_name: str | None
     email: str | None
     phone: str | None
+    recovery_code_saved: bool
     created_at: datetime
     used_bytes: int
     limit_bytes: int
@@ -172,7 +173,8 @@ async def read_account(user: CurrentUser, services: ServicesDep) -> Account:
         row = (
             await connection.execute(
                 text("""
-                    SELECT u.id AS user_id, u.created_at, d.first_name, d.last_name,
+                    SELECT u.id AS user_id, u.created_at, u.recovery_code_saved,
+                        d.first_name, d.last_name,
                         (SELECT name FROM login_names
                          WHERE user_id = u.id AND kind = 'email') AS email,
                         (SELECT name FROM login_names

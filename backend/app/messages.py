@@ -115,6 +115,8 @@ NewLogins = dict[LoginKind, NewLogin]
 class ActivationProof(Message):
     username: Username
     recovery_proof: Hash
+    # False if the person skipped the recovery code.
+    code_saved: bool
 
 
 class RecoveryProof(Message):

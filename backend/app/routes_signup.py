@@ -212,7 +212,7 @@ async def activate(body: ActivationProof, services: ServicesDep) -> None:
     async with services.engine.begin() as connection:
         user_id = await connection.scalar(
             text("""
-                UPDATE users SET state = 'active'
+                UPDATE users SET state = 'active', recovery_code_saved = :code_saved
                 WHERE username = :username AND state = 'pending'
                     AND recovery_proof_hash = :proof_hash
                 RETURNING id
@@ -220,6 +220,7 @@ async def activate(body: ActivationProof, services: ServicesDep) -> None:
             {
                 "username": body.username,
                 "proof_hash": hashlib.sha256(body.recovery_proof).digest(),
+                "code_saved": body.code_saved,
             },
         )
         if user_id is None:

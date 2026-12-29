@@ -67,6 +67,10 @@ class Services:
         self.password_changes = SingleUseStore[PasswordChange](
             settings.login_state_seconds, MAX_WAITING
         )
+        # The person saves the new recovery code during this time, so it is longer.
+        self.recovery_code_changes = SingleUseStore[PasswordChange](
+            settings.recovery_state_seconds, MAX_WAITING
+        )
         # The new email address or phone number of somebody who has proved the password.
         self.contact_changes = SingleUseStore[PasswordChange](
             settings.login_state_seconds, MAX_WAITING

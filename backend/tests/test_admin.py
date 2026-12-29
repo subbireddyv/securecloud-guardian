@@ -4,6 +4,8 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import text
 
+from app.access import hash_token
+from app.cli import invite_admin
 from app.services import Services
 from tests.conftest import NewPerson, Person, entries, start_upload, upload_file
 
@@ -155,3 +157,17 @@ async def test_the_audit_log_of_one_user(admin: Person, new_person: NewPerson) -
     older = await admin.client.get(f"/api/audit?user={person.id}&before={found[0]['id']}")
     assert [entry["action"] for entry in older.json()] == ["file.uploaded"]
     assert (await admin.client.get("/api/audit?user=x")).status_code == 422
+
+
+async def test_the_command_for_the_first_admin_explains_its_code(
+    services: Services, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert await invite_admin() == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert "The code expires, the account does not." in lines
+    async with services.engine.connect() as connection:
+        role = await connection.scalar(
+            text("SELECT role FROM invites WHERE token_hash = :hash"),
+            {"hash": hash_token(lines[-1])},
+        )
+    assert role == "admin"

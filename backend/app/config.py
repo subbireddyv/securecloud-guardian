@@ -33,7 +33,8 @@ class Settings(BaseSettings):
     invite_lifetime: timedelta = timedelta(days=7)
     # For an invite that an admin made on the website. It gives admin rights, so it is short.
     admin_invite_lifetime: timedelta = timedelta(hours=24)
-    sign_up_state_seconds: float = 600
+    # The person saves the recovery code during this time.
+    sign_up_state_seconds: float = 1800
     pending_account_lifetime: timedelta = timedelta(hours=1)
     session_lifetime: timedelta = timedelta(hours=8)
     upload_lifetime: timedelta = timedelta(hours=24)

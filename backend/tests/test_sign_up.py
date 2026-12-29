@@ -67,8 +67,10 @@ async def sign_up(
     return await finish(client, started.json()["signUpToken"]) if started.is_success else started
 
 
-async def activate(client: httpx.AsyncClient, username: str, proof: bytes = PROOF) -> int:
-    body = {"username": username, "recoveryProof": encode(proof)}
+async def activate(
+    client: httpx.AsyncClient, username: str, proof: bytes = PROOF, code_saved: bool = True
+) -> int:
+    body = {"username": username, "recoveryProof": encode(proof), "codeSaved": code_saved}
     return (await client.post("/api/signup/activate", json=body)).status_code
 
 
@@ -241,6 +243,18 @@ async def test_accounts_that_were_not_activated_are_removed(
         await clean_up(services)
         async with services.engine.connect() as connection:
             assert await connection.scalar(count, {"username": username}) == expected
+
+
+@pytest.mark.parametrize("saved", [True, False])
+async def test_the_account_remembers_if_the_recovery_code_was_saved(
+    services: Services, anyone: httpx.AsyncClient, saved: bool
+) -> None:
+    username = new_name()
+    assert (await sign_up(anyone, username)).status_code == 204
+    assert await activate(anyone, username, code_saved=saved) == 204
+    reply = await log_in(anyone, username)
+    anyone.cookies.set("session", reply.headers["Set-Cookie"].split(";")[0].split("=")[1])
+    assert (await anyone.get("/api/account")).json()["recoveryCodeSaved"] is saved
 
 
 async def test_every_name_logs_in_to_the_same_account(anyone: httpx.AsyncClient) -> None:

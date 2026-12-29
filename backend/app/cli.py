@@ -14,6 +14,7 @@ async def invite_admin() -> int:
         token, expires_at = await create_invite(services, "admin", actor=None)
     print("Admin invite. It works once and is shown only now.")
     print(f"Valid until: {expires_at:%Y-%m-%d %H:%M} UTC")
+    print("The code expires, the account does not.")
     print(token)
     return 0
 

@@ -9,6 +9,8 @@ Set-Location (Split-Path $PSScriptRoot)
 # The project name is in every command, so "down -v" can never reach the real volumes.
 $compose = "docker compose --progress quiet -p scg-test -f compose.yaml -f compose.test.yaml --profile check"
 $demo = "docker compose --progress quiet -p scg-demo-test -f compose.demo.yaml --profile check"
+$restored = $compose.Replace("-p scg-test ", "-p scg-restore-test ")
+$backups = Join-Path $env:TEMP "scg-test-backup"
 $app = "web", "backend", "auth", "activity", "db", "node1", "node2", "node3", "node4", "node5"
 $failed = @()
 
@@ -111,6 +113,17 @@ try {
         Invoke-Check "$node secrets" { cmd /c "$compose exec -T $node python - < tests\check_node_secrets.py" }
     }
 
+    # The backup needs a stopped app. The restored copy gets the passwords of the test accounts.
+    Invoke-Setup { Invoke-Compose stop }
+    Invoke-Setup { powershell -NoProfile -ExecutionPolicy Bypass -File scripts\backup.ps1 -Folder $backups -Project scg-test }
+    Invoke-Setup { powershell -NoProfile -ExecutionPolicy Bypass -File scripts\restore.ps1 -File (Get-ChildItem $backups\*.tar).FullName -Project scg-restore-test }
+    Invoke-Setup { cmd /c "$restored up -d --wait $app" }
+    Invoke-Check "browser: a copy restored from a backup" {
+        cmd /c "$restored run --rm --no-deps -v scg-test_test-state:/state browser-check npx playwright test nodes --grep ""@restored"""
+    }
+    Invoke-Setup { cmd /c "$restored down -v" }
+    Invoke-Setup { Invoke-Compose up -d --wait @app }
+
     # Back to the tables without personal details and forward again, as for an older installation.
     Invoke-Setup { Invoke-Compose stop backend }
     Invoke-Setup { Invoke-Compose run --rm migrate alembic downgrade 0005 }
@@ -124,6 +137,8 @@ try {
 finally {
     Invoke-Compose down -v
     cmd /c "$demo down -v"
+    cmd /c "$restored down -v"
+    if (Test-Path $backups) { Remove-Item -Recurse -Force $backups }
 }
 
 if ($failed) {

@@ -33,6 +33,15 @@ export function UserArea({ session, path, health, checkedAt, onDeleted, onError 
     return <SharedPage session={session} state={state} health={health} onError={onError} />;
   }
   if (path === "/nodes") return <NodesPage health={health} checkedAt={checkedAt} />;
-  if (path === "/account") return <AccountPage session={session} onDeleted={onDeleted} onError={onError} />;
+  if (path === "/account") {
+    return (
+      <AccountPage
+        session={session}
+        onDeleted={onDeleted}
+        onChanged={() => void state.refresh()}
+        onError={onError}
+      />
+    );
+  }
   return null;
 }

@@ -1,6 +1,7 @@
 export {
   changeContact,
   changePassword,
+  createRecoveryCode,
   deleteAccount,
   inviteAdmin,
   isSignUpOpen,
@@ -9,6 +10,7 @@ export {
   signUp,
   type NewAccount,
   type NewRecoveryCode,
+  type NewSignUp,
   type Recovery,
 } from "./account";
 export type { ActivityWarning, AppSettings, AuditEntry, InviteSummary, NewInvite, Overview, UserSummary } from "./admin";

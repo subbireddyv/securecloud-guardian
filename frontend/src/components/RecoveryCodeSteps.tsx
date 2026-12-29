@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { NewRecoveryCode } from "../api";
 import { useLeaveWarning } from "../leaving";
 import { describeError } from "../messages";
 import { saveToDisk } from "../saveToDisk";
 import { CopyButton } from "./CopyButton";
+import { Dialog } from "./Dialog";
 import { WarningIcon } from "./icons";
 import { Problem } from "./Problem";
+
+export const SKIP_WARNING =
+  "If you forget your password and have no recovery code, nobody can open your files again.";
 
 function fileText(username: string, code: string): string {
   return [
@@ -15,7 +19,8 @@ function fileText(username: string, code: string): string {
     `User ID: ${username}`,
     `Recovery code: ${code}`,
     "",
-    "It replaces a forgotten password. Anyone who has it can open your files.",
+    "It is only for a forgotten password. You do not need it to log in.",
+    "Anyone who has it can open your files.",
     "Nobody can restore it. If you lose it and your password, your files are lost.",
     "",
   ].join("\r\n");
@@ -24,120 +29,114 @@ function fileText(username: string, code: string): string {
 interface RecoveryCodeStepsProps {
   username: string;
   recovery: NewRecoveryCode;
-  finishLabel: string;
+  /** Left out in a window, which has its own title. */
+  title?: string;
+  /** What stays as it is until the new code is saved. */
+  note?: string;
   onDone: () => void;
+  /** Only for a new account. */
+  onSkip?: () => Promise<void>;
+  /** Takes the error, for example to go back to the form. Returns false to show it here. */
+  onRefused?: (error: unknown) => boolean;
+  /** More buttons, next to "I saved it". */
+  children?: ReactNode;
 }
 
-/** Shows the new code once, then asks for parts of it. Nothing is final before that. */
-export function RecoveryCodeSteps({ username, recovery, finishLabel, onDone }: RecoveryCodeStepsProps) {
-  const [checking, setChecking] = useState(false);
-  const [typed, setTyped] = useState(recovery.askedGroups.map(() => ""));
+/** Shows the new code once. Nothing is final before the person presses a button. */
+export function RecoveryCodeSteps(props: RecoveryCodeStepsProps) {
+  const { username, recovery, title, note, onDone, onSkip, onRefused, children } = props;
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const title = useRef<HTMLHeadingElement>(null);
+  const start = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
   useLeaveWarning(true);
 
   useEffect(() => {
-    title.current?.focus();
-  }, [checking]);
+    start.current?.focus();
+  }, []);
 
-  const submit = async (event: SyntheticEvent) => {
-    event.preventDefault();
+  const end = async (action: () => Promise<void>) => {
+    setAsking(false);
     setBusy(true);
     setProblem(undefined);
     try {
-      await recovery.confirm(typed);
+      await action();
       onDone();
     } catch (error) {
+      if (onRefused?.(error)) return;
       setProblem(describeError(error));
       setBusy(false);
     }
   };
 
-  if (!checking) {
-    return (
-      <>
-        <h1 ref={title} tabIndex={-1}>
-          Save your recovery code
-        </h1>
-        <p className="quiet">You need it if you forget your password. It is shown only this time.</p>
-        <p className="recovery-code" data-testid="recovery-code">
-          {recovery.code.split("-").map((group, position) => (
-            <span key={position}>{group}</span>
-          ))}
-        </p>
-        <div className="button-row">
-          <CopyButton text={recovery.code} label="Copy" />
-          <button
-            type="button"
-            className="button is-soft"
-            onClick={() => {
-              const text = new Blob([fileText(username, recovery.code)], { type: "text/plain" });
-              saveToDisk(text, `recovery-code-${username}.txt`);
-            }}
-          >
-            Download
-          </button>
-        </div>
-        <div className="warning">
-          <WarningIcon />
-          <p>
-            <strong>Nobody can restore this code.</strong> Not an admin, and not the person who runs
-            the server. If you lose the code and your password, your files are lost forever. Anyone
-            who finds the code can open your files.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="button"
-          onClick={() => {
-            setChecking(true);
-          }}
-        >
-          I saved the code
-        </button>
-      </>
-    );
-  }
   return (
     <>
-      <h1 ref={title} tabIndex={-1}>
-        Check your code
-      </h1>
-      <p className="quiet">Type these three groups from the code that you saved.</p>
-      <form onSubmit={(event) => void submit(event)}>
-        {recovery.askedGroups.map((position, index) => (
-          <div className="field" key={position}>
-            <label htmlFor={`group-${String(position)}`}>Group {position + 1}</label>
-            <input
-              id={`group-${String(position)}`}
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck="false"
-              required
-              maxLength={8}
-              value={typed[index] ?? ""}
-              onChange={(event) => {
-                setTyped(typed.map((group, i) => (i === index ? event.target.value : group)));
-              }}
-            />
-          </div>
+      {title && (
+        <h1 ref={start} tabIndex={-1}>
+          {title}
+        </h1>
+      )}
+      <p ref={title ? undefined : start} tabIndex={-1} className="quiet">
+        It is <strong>only for a forgotten password</strong>. You do not need it to log in. It is
+        shown only this time.
+      </p>
+      <p className="recovery-code" data-testid="recovery-code">
+        {recovery.code.split("-").map((group, position) => (
+          <span key={position}>{group}</span>
         ))}
-        <Problem text={problem} />
-        <button type="submit" className="button" disabled={busy}>
-          {busy ? "Checking..." : finishLabel}
-        </button>
+      </p>
+      <div className="button-row">
         <button
           type="button"
-          className="button is-plain"
+          className="button is-soft"
           onClick={() => {
-            setProblem(undefined);
-            setChecking(false);
+            const text = new Blob([fileText(username, recovery.code)], { type: "text/plain" });
+            saveToDisk(text, `recovery-code-${username}.txt`);
           }}
         >
-          Back to the code
+          Download
         </button>
-      </form>
+        <CopyButton text={recovery.code} label="Copy" />
+      </div>
+      <div className="warning">
+        <WarningIcon />
+        <p>
+          <strong>Nobody can restore this code.</strong> Not an admin, and not the person who runs
+          the server. Anyone who finds it can open your files.
+        </p>
+      </div>
+      {note && <p className="quiet">{note}</p>}
+      <Problem text={problem} />
+      <div className="recovery-actions">
+        <button type="button" className="button" disabled={busy} onClick={() => void end(recovery.finish)}>
+          {busy ? "Saving..." : "I saved it"}
+        </button>
+        {onSkip && (
+          <button
+            type="button"
+            className="button is-plain"
+            disabled={busy}
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            Skip for now
+          </button>
+        )}
+        {children}
+      </div>
+      {asking && onSkip && (
+        <Dialog
+          title="Continue without a recovery code?"
+          confirmLabel="Continue without it"
+          onCancel={() => {
+            setAsking(false);
+          }}
+          onConfirm={() => void end(onSkip)}
+        >
+          <p>{SKIP_WARNING}</p>
+        </Dialog>
+      )}
     </>
   );
 }

@@ -139,8 +139,23 @@ legend {
   user-select: all;
 }
 
-.login-card .warning {
+.login-card .warning,
+.dialog .warning {
   margin: 1.25rem 0;
+}
+
+.recovery-actions {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
 }
 
 .columns {

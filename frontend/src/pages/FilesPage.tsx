@@ -12,6 +12,7 @@ import { UploadIcon } from "../components/icons";
 import { LargeFileDialog } from "../components/LargeFileDialog";
 import { Link } from "../components/Link";
 import { LoadProblem, NodeWarning } from "../components/PageProblems";
+import { RecoveryReminder } from "../components/RecoveryReminder";
 import { SearchField } from "../components/SearchField";
 import { ShareDialog } from "../components/ShareDialog";
 import { Stats } from "../components/Stats";
@@ -109,6 +110,7 @@ export function FilesPage({ session, state, uploads, health, onError }: FilesPag
           your email or phone.
         </p>
       )}
+      <RecoveryReminder session={session} account={state.account} />
       <Stats files={files} account={state.account} health={health} />
       <div className="upload-area">
         <DropZone blocked={blocked} onChosen={askBeforeUpload} />

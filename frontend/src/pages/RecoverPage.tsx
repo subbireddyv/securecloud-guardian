@@ -63,9 +63,10 @@ export function RecoverPage({ onDone }: { onDone: () => void }) {
     return (
       <AuthCard busy={false}>
         <RecoveryCodeSteps
+          title="Save your new recovery code"
           username={accepted.username}
           recovery={recovery}
-          finishLabel="Save the new password"
+          note="Your old password and your old code work until you press I saved it."
           onDone={onDone}
         />
       </AuthCard>
@@ -112,8 +113,8 @@ export function RecoverPage({ onDone }: { onDone: () => void }) {
     <AuthCard busy={busy}>
       <h1 tabIndex={-1}>Recover your account</h1>
       <p className="quiet">
-        Your recovery code opens your files again. Without it, nobody can replace a forgotten
-        password.
+        This is only for a forgotten password. If you know your password, log in without the code.
+        Without the code, nobody can replace a forgotten password.
       </p>
       <form onSubmit={sendCode}>
         <LoginNameField value={name} onChange={setName} />

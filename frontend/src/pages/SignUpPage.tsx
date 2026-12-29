@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
-import { ApiError, isSignUpOpen, signUp, type NewRecoveryCode } from "../api";
+import { ApiError, isSignUpOpen, signUp, type NewSignUp } from "../api";
 import { AuthCard } from "../components/AuthCard";
 import { MARKED_FIELDS } from "../components/FieldProblem";
 import { Link } from "../components/Link";
@@ -66,7 +66,7 @@ export function SignUpPage({ onDone }: { onDone: () => void }) {
   const [problems, setProblems] = useState<Problems>({});
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [recovery, setRecovery] = useState<NewRecoveryCode>();
+  const [recovery, setRecovery] = useState<NewSignUp>();
   const form = useRef<HTMLFormElement>(null);
   const withInvite = hasInvite || open === false;
 
@@ -88,12 +88,22 @@ export function SignUpPage({ onDone }: { onDone: () => void }) {
     },
   });
 
-  const showError = (error: unknown) => {
+  const showError = (error: unknown, note = "") => {
     // An admin may have closed the sign-up while this page was open.
     if (error instanceof ApiError && error.code === "invite_needed") setOpen(false);
     const name = error instanceof ApiError ? FIELD_OF_CODE[error.code] : undefined;
     if (name) setProblems({ [name]: describeError(error) });
-    setProblem(name ? MARKED_FIELDS : describeError(error));
+    setProblem((name ? MARKED_FIELDS : describeError(error)) + note);
+  };
+
+  /** The server did not make the account. Another try with the same keys cannot work either. */
+  const backToForm = (error: unknown) => {
+    const canTryAgain =
+      !(error instanceof ApiError) || error.status >= 500 || error.code === "too_many_requests";
+    if (canTryAgain || error.code === "activation_failed") return false;
+    setRecovery(undefined);
+    showError(error, " No account was made, so the recovery code that you saw does not work.");
+    return true;
   };
 
   const submit = async (event: SyntheticEvent) => {
@@ -126,10 +136,12 @@ export function SignUpPage({ onDone }: { onDone: () => void }) {
     return (
       <AuthCard busy={false}>
         <RecoveryCodeSteps
+          title="Save your recovery code"
           username={cleanUsername(values.username) ?? ""}
           recovery={recovery}
-          finishLabel="Create the account"
           onDone={onDone}
+          onSkip={recovery.skip}
+          onRefused={backToForm}
         />
       </AuthCard>
     );

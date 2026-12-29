@@ -7,12 +7,15 @@ import { DeleteAccount } from "../components/DeleteAccount";
 import { Fingerprint } from "../components/Fingerprint";
 import { NameForm } from "../components/NameForm";
 import { LoadProblem } from "../components/PageProblems";
+import { RecoveryCodeForm } from "../components/RecoveryCodeForm";
 import { SpaceUsed } from "../components/SpaceUsed";
 import { formatDate } from "../format";
 
 interface AccountPageProps {
   session: Session;
   onDeleted: () => void;
+  /** The other pages also show parts of the account. */
+  onChanged?: () => void;
   onError: (error: unknown) => string;
 }
 
@@ -23,7 +26,7 @@ const Detail = ({ name, value }: { name: string; value: string | null | undefine
   </div>
 );
 
-export function AccountPage({ session, onDeleted, onError }: AccountPageProps) {
+export function AccountPage({ session, onDeleted, onChanged, onError }: AccountPageProps) {
   const [account, setAccount] = useState<Account>();
   const [fingerprint, setFingerprint] = useState<string>();
   const [problem, setProblem] = useState<string>();
@@ -31,6 +34,7 @@ export function AccountPage({ session, onDeleted, onError }: AccountPageProps) {
   const isUser = session.role === "user";
   const reload = () => {
     setTries((count) => count + 1);
+    onChanged?.();
   };
 
   useEffect(() => {
@@ -104,6 +108,12 @@ export function AccountPage({ session, onDeleted, onError }: AccountPageProps) {
           <p className="quiet">Your recovery code stays the same.</p>
           <ChangePasswordForm session={session} onError={onError} />
         </section>
+        {account && (
+          <section className="panel text-panel" aria-labelledby="recovery-title">
+            <h2 id="recovery-title">Recovery code</h2>
+            <RecoveryCodeForm {...{ session, account, onError }} onSaved={reload} />
+          </section>
+        )}
         {account && (
           <section className="panel text-panel" aria-labelledby="name-title">
             <h2 id="name-title">Your name</h2>

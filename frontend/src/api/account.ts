@@ -1,5 +1,4 @@
 import { sha256, type Bytes } from "../crypto/bytes";
-import { RecoveryCodeError } from "../crypto/errors";
 import { createKeyPair, exportPublicKey } from "../crypto/keyPair";
 import {
   createMasterKey,
@@ -16,7 +15,6 @@ import { endPasswordSteps, passwordStep } from "./password";
 import { Session, type Role } from "./session";
 
 const KEY_STRETCHING = "memory-constrained";
-const GROUPS_TO_CHECK = 3;
 
 /** Each name that a person can log in with has a login record of its own. */
 type LoginKind = "username" | "email" | "phone";
@@ -33,41 +31,16 @@ export interface NewAccount {
   password: string;
 }
 
-/** A new recovery code. Show it once, then ask for the groups with these numbers. */
+/** Show the code once. Nothing changes before "finish" succeeds, so a closed page is safe. */
 export interface NewRecoveryCode {
   code: string;
-  /** Positions of the groups to ask for, starting at 0. */
-  askedGroups: number[];
-  /** Nothing is final before this succeeds. A typing mistake can be corrected. */
-  confirm: (typedGroups: string[]) => Promise<void>;
+  /** The person has saved the code. */
+  finish: () => Promise<void>;
 }
 
-function pickGroups(total: number): number[] {
-  const positions = Array.from({ length: total }, (_, position) => position);
-  const picked: number[] = [];
-  while (picked.length < GROUPS_TO_CHECK) {
-    const [random = 0] = crypto.getRandomValues(new Uint32Array(1));
-    picked.push(...positions.splice(random % positions.length, 1));
-  }
-  return picked.sort((a, b) => a - b);
-}
-
-function askForGroups(code: string, afterwards: () => Promise<void>): NewRecoveryCode {
-  // The last group has a single character, which would be too easy to guess.
-  const groups = code.split("-").slice(0, -1);
-  const askedGroups = pickGroups(groups.length);
-  return {
-    code,
-    askedGroups,
-    confirm: async (typedGroups) => {
-      const typed = typedGroups.map((group) => group.trim().toUpperCase());
-      const isRight =
-        typed.length === askedGroups.length &&
-        askedGroups.every((position, i) => groups[position] === typed[i]);
-      if (!isRight) throw new RecoveryCodeError("These groups do not match the recovery code");
-      await afterwards();
-    },
-  };
+export interface NewSignUp extends NewRecoveryCode {
+  /** Makes the account too, and the server remembers that no code was saved. */
+  skip: () => Promise<void>;
 }
 
 interface NewLogin {
@@ -162,7 +135,7 @@ export async function isSignUpOpen(): Promise<boolean> {
 }
 
 /** Without an invite, this works only while sign-up is open. */
-export async function signUp({ password, ...details }: NewAccount): Promise<NewRecoveryCode> {
+export async function signUp({ password, ...details }: NewAccount): Promise<NewSignUp> {
   const { passwords, reply } = await registerPassword(
     password,
     kindsOf(details),
@@ -180,18 +153,30 @@ export async function signUp({ password, ...details }: NewAccount): Promise<NewR
   const { keyPair, privateKeyBytes } = await createKeyPair();
   const encryptedPrivateKey = await encryptRecord("private-key", masterKey, userId, privateKeyBytes);
   const { code, proof, body } = await protectMasterKey(masterKey, passwords, userId);
-  await postJson("/signup/finish", {
+  const account = {
     signUpToken: reply.signUpToken,
     publicKey: toBase64Url(await exportPublicKey(keyPair.publicKey)),
     encryptedPrivateKey: toBase64Url(encryptedPrivateKey),
     ...body,
-  });
-  return askForGroups(code, () =>
-    postJson("/signup/activate", {
+  };
+  let isRetry = false;
+  const create = async (codeSaved: boolean) => {
+    try {
+      await postJson("/signup/finish", account);
+    } catch (error) {
+      // The first try can have arrived although its answer was lost. Then only the last step is left.
+      const mayExist = isRetry && error instanceof ApiError && error.code === "sign_up_expired";
+      isRetry = true;
+      if (!mayExist) throw error;
+    }
+    isRetry = true;
+    await postJson("/signup/activate", {
       username: reply.username,
       recoveryProof: toBase64Url(proof),
-    }),
-  );
+      codeSaved,
+    });
+  };
+  return { code, finish: () => create(true), skip: () => create(false) };
 }
 
 /** Proves the password without sending it. The server still has to check the last message. */
@@ -258,23 +243,21 @@ interface ChangeStarted {
   encryptedShare1: string;
 }
 
-/** Makes new login records for the given names, with the current or a new password. */
-async function replaceLogins(
+/**
+ * Proves the current password and gets new login records for the given names, with the same
+ * or a new password. The result also has the share that the current password opens.
+ */
+async function startChange<Reply extends ChangeStarted = ChangeStarted>(
   { userId, username }: Session,
   currentPassword: string,
   newPassword: string,
   kinds: LoginKind[],
   path: string,
   details: object = {},
-): Promise<void> {
+): Promise<{ passwords: ForEach<NewPassword>; reply: Reply; share1: Bytes }> {
   const { loginId, loginFinish, exportKey } = await provePassword(username, currentPassword);
   const { passwords, reply } = await registerPassword(newPassword, kinds, (registrationRequests) =>
-    postJson<ChangeStarted>(`${path}/start`, {
-      loginId,
-      loginFinish,
-      ...details,
-      registrationRequests,
-    }),
+    postJson<Reply>(`${path}/start`, { loginId, loginFinish, ...details, registrationRequests }),
   );
   const share1 = await decryptRecord(
     "share-1",
@@ -282,10 +265,12 @@ async function replaceLogins(
     userId,
     fromBase64Url(reply.encryptedShare1),
   );
-  await postJson(`${path}/finish`, {
-    changeToken: reply.changeToken,
-    logins: await newLogins(passwords, userId, share1),
-  });
+  return { passwords, reply, share1 };
+}
+
+async function kindsOfAccount(session: Session): Promise<LoginKind[]> {
+  const { email, phone } = await session.account();
+  return kindsOf({ username: session.username, email, phone });
 }
 
 /** The recovery code stays the same. All other sessions of this user end. */
@@ -294,9 +279,44 @@ export async function changePassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<void> {
-  const { email, phone } = await session.account();
-  const kinds = kindsOf({ username: session.username, email, phone });
-  await replaceLogins(session, currentPassword, newPassword, kinds, "/password");
+  const kinds = await kindsOfAccount(session);
+  const { passwords, reply, share1 } = await startChange(
+    session,
+    currentPassword,
+    newPassword,
+    kinds,
+    "/password",
+  );
+  await postJson("/password/finish", {
+    changeToken: reply.changeToken,
+    logins: await newLogins(passwords, session.userId, share1),
+  });
+}
+
+/**
+ * Splits the same master key again, so the old code no longer fits. The password, the keys and
+ * the files stay the same.
+ */
+export async function createRecoveryCode(
+  session: Session,
+  password: string,
+): Promise<NewRecoveryCode> {
+  const { userId } = session;
+  const path = "/account/recovery-code";
+  const kinds = await kindsOfAccount(session);
+  const { passwords, reply, share1 } = await startChange<
+    ChangeStarted & { encryptedPrivateKey: string; share2: string }
+  >(session, password, password, kinds, path);
+  const { masterKey } = await unlockAccount(
+    [share1, fromBase64Url(reply.share2)],
+    userId,
+    fromBase64Url(reply.encryptedPrivateKey),
+  );
+  const { code, body } = await protectMasterKey(masterKey, passwords, userId);
+  return {
+    code,
+    finish: () => postJson(`${path}/finish`, { changeToken: reply.changeToken, ...body }),
+  };
 }
 
 /** Changes the email address, the phone number or both. */
@@ -306,7 +326,18 @@ export async function changeContact(
   contact: { email?: string; phone?: string },
 ): Promise<void> {
   const path = "/account/contact";
-  await replaceLogins(session, password, password, kindsOf(contact), path, contact);
+  const { passwords, reply, share1 } = await startChange(
+    session,
+    password,
+    password,
+    kindsOf(contact),
+    path,
+    contact,
+  );
+  await postJson(`${path}/finish`, {
+    changeToken: reply.changeToken,
+    logins: await newLogins(passwords, session.userId, share1),
+  });
 }
 
 /** Makes a code that creates one admin account. An open page alone is not enough for this. */
@@ -356,7 +387,7 @@ export async function recover(
       }),
     );
     const { code, body } = await protectMasterKey(masterKey, passwords, userId);
-    return askForGroups(code, () => postJson("/recovery/finish", { recoveryToken, ...body }));
+    return { code, finish: () => postJson("/recovery/finish", { recoveryToken, ...body }) };
   };
   return { username, setPassword };
 }

@@ -35,8 +35,8 @@ export function InviteAdminDialog({ session, onError, onCreated, onClose }: Invi
     <Modal title="Invite an admin?" onClose={onClose}>
       <form className="form" onSubmit={(event) => void submit(event)}>
         <p>
-          The code creates one new admin account. It works once, within 24 hours. An admin can see
-          the names, emails and phone numbers of all users, disable accounts and invite more admins.
+          The code creates one new admin account. It works once, within 24 hours. The code expires,
+          the account does not. An admin can see the names, emails and phone numbers of all users, disable accounts and invite more admins.
           An admin cannot open files.
         </p>
         <PasswordField

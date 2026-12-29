@@ -15,11 +15,13 @@ const MESSAGES: Record<string, string> = {
   phone_taken: "Another account already uses this phone number.",
   contact_needed: "An account needs an email address and a phone number.",
   last_admin: "You are the last admin. Give another person admin access first.",
-  sign_up_expired: "This sign-up took too long. Send the form again.",
+  sign_up_expired: "This sign-up took too long.",
   too_many_new_accounts:
     "Too many new accounts were made in the last hour. Try again later, or ask an admin for an invite code.",
-  activation_failed: "This account waited too long and was removed. Sign up again.",
+  activation_failed: "The answer of the server was lost. Try to log in. If that fails, sign up again.",
   recovery_failed: "The user ID or recovery code is wrong, or it took too long. Start again.",
+  recovery_code_expired:
+    "This took too long, or this code was already saved. To be sure, create another new code.",
   password_wrong: "The current password is wrong.",
   already_shared: "This person already has access.",
   receiver_not_found: "This person can no longer receive files.",

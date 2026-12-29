@@ -3,12 +3,16 @@ import type { Session } from "../api";
 import { Link } from "../components/Link";
 import { NodesStat } from "../components/NodesStat";
 import { LoadProblem, NodeWarning } from "../components/PageProblems";
+import { RecoveryReminder } from "../components/RecoveryReminder";
 import { SpaceUsed } from "../components/SpaceUsed";
 import { Stat } from "../components/Stat";
 import { count, formatSize } from "../format";
 import type { HealthState } from "../nodes";
 
-const load = (session: Session) => session.admin.overview();
+async function load(session: Session) {
+  const [overview, account] = await Promise.all([session.admin.overview(), session.account()]);
+  return { ...overview, account };
+}
 
 export function OverviewPage({ health, ...props }: AdminPageProps & { health: HealthState }) {
   const { data, loadProblem, refresh } = useAdminData(props, load);
@@ -17,6 +21,7 @@ export function OverviewPage({ health, ...props }: AdminPageProps & { health: He
       <h1 tabIndex={-1}>Overview</h1>
       <NodeWarning health={health} files={[]} />
       <LoadProblem text={loadProblem} onRetry={() => void refresh()} />
+      <RecoveryReminder session={props.session} account={data?.account} />
       <ul className="stats">
         <Stat name="Active accounts" value={data?.activeUsers}>
           <span className="quiet">

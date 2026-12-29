@@ -62,6 +62,8 @@ export interface Account {
   lastName: string | null;
   email: string | null;
   phone: string | null;
+  /** False if the person skipped the recovery code. */
+  recoveryCodeSaved: boolean;
   createdAt: string;
   usedBytes: number;
   limitBytes: number;

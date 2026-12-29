@@ -54,7 +54,8 @@ export function InvitesPage(props: AdminPageProps) {
       </div>
       <p className="quiet">
         An invite code creates one account with the role User. It works in both sign-up modes. To
-        make another person an admin, use Invite an admin. That code creates a new admin account.
+        make another person an admin, use Invite an admin. That code creates a new admin account.{" "}
+        <strong>The code expires, the account does not.</strong>
       </p>
       <LoadProblem text={loadProblem} onRetry={() => void refresh()} />
       <ChangeResult problem={problem} done={done} />
@@ -77,8 +78,8 @@ export function InvitesPage(props: AdminPageProps) {
             </button>
           </div>
           <p className="quiet">
-            It is shown only now and works once, until {formatDate(created.expiresAt)}. Send it to one
-            person in a private way.
+            It is shown only now and works once, until {formatDate(created.expiresAt)}. The code
+            expires, the account does not. Send it to one person in a private way.
             {created.forAdmin && " They create an account and choose I have an invite code."}
           </p>
         </section>

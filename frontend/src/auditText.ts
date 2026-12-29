@@ -17,6 +17,7 @@ const ACTIONS: Record<string, string> = {
   "recovery.started": "Started a recovery",
   "recovery.finished": "Finished a recovery",
   "recovery.failed": "Failed recovery",
+  "recovery.code_changed": "Created a new recovery code",
   "file.uploaded": "Uploaded a file",
   "file.download_started": "Downloaded a file",
   "file.deleted": "Deleted a file",

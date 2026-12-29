@@ -67,10 +67,16 @@ the app starts with one command and has no secret file that could be committed.
 - TypeScript 6, because `typescript-eslint` did not support 7.
 - Python 3.14, because not every library had builds for 3.15.
 
-## Username as the OPAQUE identifier
+## The typed name as the OPAQUE identifier
 
 An unknown name has no user ID, so an ID-based identifier would make real and unknown
-names answer differently. The cost is that usernames cannot change.
+names answer differently. The cost is that user IDs cannot change.
+
+## One login record for each user ID, email and phone
+
+With one shared record, the first reply of a login would show that an email and a user ID belong
+together. Three records avoid this. The cost is that the browser runs the slow password step up to three
+times at sign-up and for a new password.
 
 ## One backend process
 
@@ -132,17 +138,49 @@ project. The SIL Open Font License is next to them.
 Everybody who is not an admin can upload, share and receive, so separate sender and receiver
 roles only made sharing back harder. Sign-up is open by default, and an admin can close it.
 Open sign-up needs limits, and it shows if a name is taken. An email check would slow down
-false accounts, but it needs a mail service and stores personal data.
+false accounts, but it needs a mail service.
 
-## Admin invites only from the command line
+## Personal details are readable for admins
 
-An admin page that can create admins would let one stolen admin session create more of them.
-The person who runs the server already controls everything, so the command adds no new risk.
+An admin should see who the users are, so names, emails and phone numbers cannot be encrypted with the
+users' own keys. An encryption with a key on the server would not help against the person who runs it.
+So they are plain, in tables of their own, and the docs say so. They are never in the audit log.
 
-## Known keys are found by username
+## Admins can invite admins
 
-The username is what people type and compare. If the list used the user ID, the server could
-answer with a new ID and a new key, and the browser would see an unknown person instead of
+The first version allowed this only on the command line, so that a stolen admin session could not make more
+admins. Now an admin can do it on the website, but must prove the password again. A stolen session alone
+is still not enough. The code makes a new admin account and does not change an existing user, because a
+user has files and an admin must not have any. The command stays for the first admin.
+
+## A deleted user ID is never free again
+
+Other people know a user by this name, and their known-keys lists hold it. Somebody new with the old name
+could be taken for the old user. The server keeps a keyed hash, so the list does not show who was here.
+Email and phone become free, because a phone number can get a new owner.
+
+## Folders as a part of each file
+
+A table of folders would tell the server which files belong together. Here each file has its own encrypted
+path. The cost is that moving a folder would change every file in it, so the app cannot rename or move
+folders. Deleting one deletes its files one after the other.
+
+The Back button of the browser does not step through folders, because their names would then be in the
+history of the browser.
+
+## Backup of the stopped app
+
+The database, the nodes and the secrets must be from the same moment. Copying all volumes of a stopped app
+into one file is simple and complete. The cost is a short break. The scripts never overwrite data.
+
+## Animations without a library
+
+CSS and about 60 lines of code are enough. A library would add code to the page that holds the keys.
+
+## Known keys are found by user ID
+
+The user ID is what people type and compare. If the list used the random internal ID, the server could
+answer with a new one and a new key, and the browser would see an unknown person instead of
 a changed key.
 
 ## Activity warnings with an Isolation Forest
@@ -180,6 +218,13 @@ working if it stops. The cost is one more container, with a limit of 384 MiB of 
 The demo answers the website's own requests inside the page. So visitors use the real pages and the
 real encryption, and the website needs no switches for a demo. The cost is a second, small version of
 the server rules in TypeScript, which has to follow the backend.
+
+## Demo: accounts and files stay in the browser
+
+A demo that forgets everything after a reload cannot show sign-up, login and recovery. So it stores the same
+encrypted records as the real server, in IndexedDB. The personal details are encrypted there with a key from
+the user's master key, because other pages of the same GitHub account can read this storage. An own address
+for the demo would solve that better, but it needs a paid domain or another account.
 
 ## Demo: `@digitaldefiance/reed-solomon-erasure.wasm`
 

@@ -30,14 +30,14 @@ its own volume, read-only.
 |---|---|
 | `db-secrets` | Administrator, owner, backend and activity database passwords |
 | `migrate-secrets` | Owner password |
-| `backend-secrets` | Backend database password, five node tokens |
+| `backend-secrets` | Backend database password, five node tokens, the key for the user IDs of deleted accounts |
 | `auth-secrets` | OPAQUE setup |
 | `activity-secrets` | Activity database password |
 | `node1-secrets` to `node5-secrets` | That node's token |
 
 If only some secrets are missing, `init` stops and changes nothing. New secrets
-would not match the existing data. The only exception is a service that was added in a later
-version: if all secrets of that service are missing, `init` adds them. Losing the OPAQUE setup breaks every password
+would not match the existing data. The only exception is a part that was added in a later
+version: if all secrets of that part are missing, `init` adds them. Losing the OPAQUE setup breaks every password
 login, but recovery codes would still work.
 
 ## Database roles
@@ -72,7 +72,7 @@ All keys are made in the browser.
 |---|---|
 | File key, new for each file | Wrapped with the public key of each person who has access |
 | Private key, one P-256 pair per user | Encrypted with a key derived from the master key |
-| Known-keys list | Encrypted with a different key derived from the master key |
+| Known-keys list, and the folder of each file | Encrypted with two other keys derived from the master key |
 | Master key, 32 random bytes | Shamir, any 2 of 3 shares |
 | Share 1 | Encrypted with a key derived from the OPAQUE export key |
 | Share 2 | Held by the server |
@@ -89,6 +89,7 @@ Labels are ASCII. `||` means the bytes are joined. IDs are 16-byte UUIDs.
 | Details key | File key | `scg/v1/file-details` \|\| file ID |
 | Private-key key | Master key | `scg/v1/private-key` \|\| user ID |
 | Known-keys key | Master key | `scg/v1/known-keys` \|\| user ID |
+| Folder key | Master key | `scg/v1/folder` \|\| user ID |
 | Share 1 key | OPAQUE export key | `scg/v1/share-1` \|\| user ID |
 | Recovery proof | Share 3 | `scg/v1/recovery-proof` |
 
@@ -125,6 +126,22 @@ of the name.
 message, so its fixed nonce is used once. Renaming would encrypt a second message
 with the same key and nonce, which breaks AES-GCM. A new name needs a new upload
 with a new file key.
+
+### Folders
+
+A folder is a list of names from the top down, stored with each file. There is no list of folders, so
+an empty folder does not exist, and a file without one is shown at the top.
+
+- The list is UTF-8 JSON, filled with spaces to a multiple of 256 bytes, at most 4096. It is encrypted
+  with the folder key of the owner and a random nonce, in the format of the other records below.
+- Additional data: `scg/v1/folder` || file ID. So the server cannot give a file the folder of another.
+- Only the owner gets it. A receiver sees the file without its folder.
+- A name must not be empty, `.` or `..`, or contain `/`, `\` or a zero byte. There are at most 20
+  levels with 255 characters each. The browser checks this before the upload and after decryption.
+  Hidden characters are shown as their code, as in file names.
+
+The server learns if a file is in a folder, and roughly how long the path is. It does not learn which
+files are in the same one.
 
 ### File hash
 
@@ -173,13 +190,16 @@ version of the list. See the threat model.
 
 ## Limits
 
-These are settings of the backend, except the username rules and the size of the
-file details.
+These are settings of the backend, except the rules for names and the sizes of encrypted records.
 
 | Limit | Value |
 |---|---|
-| Username | 3 to 32 characters from `a-z 0-9 . _ -` |
-| Invite | Works once, within 7 days |
+| User ID | 3 to 32 characters from `a-z 0-9 . _ -` |
+| First and last name | 1 to 60 characters each |
+| Phone number | `+`, country code, 8 to 15 digits |
+| Invite for a user | Works once, within 7 days |
+| Invite for an admin | Works once, within 24 hours from the website, 7 days from the command |
+| Folder upload | 2000 files at once, 20 levels. Checked in the browser |
 | Sign-up, after the first step | 10 minutes |
 | Account that was not activated | Removed after 1 hour. Its name is free again then |
 | New accounts without an invite | 30 per hour in the whole system |
@@ -206,34 +226,56 @@ Request limits are kept in the backend's memory. They use the address that nginx
 sees. nginx overwrites `X-Real-IP`, so a value sent by the client has no effect.
 With Docker Desktop, every browser on this computer has the same address.
 
-## Usernames
+Uploading a folder reaches two of these numbers. The browser waits when it has started 60 uploads in a
+minute, so the rest follows by itself. And 74 uploads or 37 deletions in 10 minutes (185 and 93 in 24
+hours) cause an activity warning, so a folder with 74 or more files causes one. It is only a warning.
 
-A username is normalized before use: spaces around it are removed and capitals are
-lowered. It cannot change, because it is the OPAQUE identifier. The database does
-not give the backend the right to change it.
+## User IDs, email addresses and phone numbers
 
-The username is used, and not the user ID, because an unknown name has no user ID.
-OPAQUE then answers a name in the same way whether it exists or not: the first 32
-bytes of the reply depend only on the name and the request, and the rest changes
-every time.
+A person can log in with each of the three. They are cleaned before use: spaces around them are removed
+and capitals are lowered. In a phone number, spaces, dots, dashes and brackets are removed too. The app
+sends no email and no SMS, so **it does not check that an address or number belongs to the person**.
+
+**How this fits to OPAQUE.** OPAQUE needs one identifier for each login record, and the first reply of the
+server depends on it. If an email login used the record of the user ID, both would give the same first
+bytes, and anyone could test which user ID belongs to an email. So each of the three names has its own
+OPAQUE record, made from the same password with its own random numbers. Each record has its own copy of
+the encrypted share 1. The table `login_names` holds them.
+
+The name is the identifier, and not an ID, because an unknown name has no ID. OPAQUE then answers in the
+same way whether the name exists or not: the first 32 bytes depend only on the name and the request, and
+the rest changes every time.
+
+The user ID cannot change. The database does not give the backend the right to do it. Email and phone can
+change, with the password. The browser then makes a new record for the new name.
+
+After an account is deleted, its email and phone can be used again. Its user ID cannot, so nobody can
+pretend to be the old user. The server keeps only an HMAC-SHA256 of it, with a key from its secrets.
+
+First and last names, email addresses and phone numbers are **not encrypted in the database**, because an
+admin must be able to see them. Other users see only the user ID.
 
 ## Sign-up
 
-Anyone can create an account. An admin can change this to invite only, and back. Every new
-account has the role `user`. The browser cannot ask for another role, and invites from the
-website also create users. Only a command in the backend container makes an invite for an
-admin:
+Anyone can create an account. An admin can change this to invite only, and back. A sign-up without an
+invite always gets the role `user`, and the browser cannot ask for another one. An admin account needs an
+admin invite. There are two ways to get one:
 
-    python -m app.cli invite-admin
+- With a command on the server. It is needed for the first admin, and helps if every admin is locked out:
 
-It is needed for the first admin, and helps if every admin is locked out.
+      python -m app.cli invite-admin
 
-1. The browser runs OPAQUE registration with the username as the identifier. It
-   uses Argon2id with 64 MiB of memory, 3 passes and 4 lanes.
-2. The server checks the sign-up mode or the invite, and whether the name is free. It
-   returns the user ID and a sign-up token that works once.
+- From an admin, on the page Invites. The admin must type their own password again, and the audit log
+  records it.
+
+There is no default admin and no default password.
+
+1. The browser runs OPAQUE registration once for each name. It uses Argon2id with 64 MiB of memory,
+   3 passes and 4 lanes.
+2. The server checks the details, the sign-up mode or the invite, and whether the names are free. It
+   returns the user ID and a sign-up token that works once. An admin can leave out email and phone.
 3. The browser makes the key pair, master key and shares, and sends the protected records
-   with the token. The server checks the mode, the invite, the limits and the name again.
+   with the token. The server checks the mode, the invite, the limits and the names again.
    An invite is now used, and the account waits for activation.
 4. The browser shows the recovery code once, with Copy and Download. The user types 3 groups
    of it, chosen at random. If they are right, the browser sends the recovery proof. The
@@ -241,16 +283,21 @@ It is needed for the first admin, and helps if every admin is locked out.
 
 If two people sign up with the same name at the same moment, the database accepts one. The
 other gets the message that the name is taken. If the page is closed before step 4, the
-name stays taken until the waiting account is removed, after at most 1 hour.
+names stay taken until the waiting account is removed, after at most 1 hour.
 
 The limits on new and waiting accounts are for sign-ups without an invite. Invites still
 work when the limits are reached.
+
+### Accounts from before the personal details
+
+The database migration gives each of them a login name with their old record. They log in as before,
+with empty details, and can add them on the Account page. My files shows a hint until they do.
 
 ## Password rule
 
 A new password needs at least 12 characters, with an uppercase letter, a lowercase letter,
 a number and a special character. It must not be a common password with small changes, such
-as `P@ssw0rd2026!`, or contain the username. The page shows each rule and marks it when it
+as `P@ssw0rd2026!`, or contain the user ID. The page shows each rule and marks it when it
 is met. The rule is used at sign-up, with and without an invite, in recovery, and when the
 password is changed. The login page does not use it, so older passwords still work.
 
@@ -262,7 +309,7 @@ passwords would tell it something about the password.
 
 ## Login
 
-1. The browser sends the username and the first OPAQUE message.
+1. The browser sends the user ID, email or phone number, and the first OPAQUE message.
 2. The backend asks `auth` for the reply. It keeps the returned login state and
    sends the browser the reply and a random login ID.
 3. The browser sends the final message with the login ID.
@@ -284,7 +331,7 @@ the server refuses, so that the failed login is recorded. A login that is never 
 recorded as failed when its state expires.
 
 This needs a single backend process. Unknown, disabled and not yet activated users
-all get the same replies as a user with a wrong password.
+all get the same replies as a user with a wrong password. The page says "Wrong user name or password."
 
 Sessions use an `HttpOnly`, `SameSite=Strict` cookie. The database stores only a hash
 of its value. Every request checks that the user is still active. Keys stay in page
@@ -315,10 +362,26 @@ changes something, and refuses a missing or different one.
 
 1. The browser proves the current password with a new OPAQUE login. An open session alone is
    not enough.
-2. It registers the new password, encrypts share 1 with the new export key, and sends both.
-3. The server replaces the two records and ends all other sessions of the user.
+2. It registers the new password for every name, encrypts share 1 for each, and sends the records.
+3. The server replaces all of them at once and ends all other sessions of the user.
 
 The shares do not change, so the recovery code stays the same.
+
+A new email address or phone number works in the same way, for that name only. A new first or last name
+needs only the login.
+
+## Deleting an account
+
+The page says what is lost and asks for the password and a confirmation. In one transaction, the server
+removes the user with all details, login records, keys and sessions, all wrapped keys that the user gave
+or received, and the hash of any invite. The user's files lose their owner and their names. A database
+function does this, because the backend itself has no right to change the owner of a file.
+
+The pieces are deleted next. If a node is down, the backend tries again every minute until it is back.
+
+The audit log keeps the older entries of the user and one that the account was deleted. They hold only the
+random user ID, which no longer leads to a person. The last admin cannot delete their account. Old backups
+still hold the account.
 
 ## Upload
 
@@ -399,7 +462,7 @@ When sharing, the sender uses only the hash that opened their own wrapped key, n
 a new value from the server. The owner's own copy
 uses the same format, with the owner as sender and receiver.
 
-The sender types the exact username. There is no list of users and no search by a part of
+The sender types the exact user ID. An email address or phone number does not work here. There is no list of users and no search by a part of
 a name. The browser shows the fingerprint of the key: the first 20 bytes of the SHA-256 of
 the uncompressed public key, in hex and as a pattern of 160 squares, one for each bit.
 
@@ -424,10 +487,11 @@ and blocks new downloads at once.
 ## Recovery
 
 1. The browser derives the recovery proof from the code and sends it with the
-   username. The server stores only the SHA-256 hash of the proof. A wrong name and a
+   user ID, email or phone number. The server stores only the SHA-256 hash of the proof. A wrong name and a
    wrong code get the same reply.
 2. If the proof matches, the server releases the user ID, share 2 and the encrypted
-   private key. Shares 2 and 3 rebuild the master key.
+   private key. Shares 2 and 3 rebuild the master key. It also returns the user ID, because the
+   password must not contain it.
 3. The user sets a new password, which must follow the password rule. The browser makes three new shares and a new code.
 4. The user types 3 groups of the new code. Only then does the browser send the new
    records. Until that moment the old password and code still work.
@@ -470,7 +534,8 @@ reports chunks that have fewer than 3 good pieces.
 
 ## Disabling a user
 
-An admin can disable another user, and enable them again. A disabled user's sessions and
+The page Users shows the user ID, name, email, phone, role, state, space and date of everybody. The search runs
+in the browser and is not sent. An admin can disable another user, and enable them again. A disabled user's sessions and
 unfinished uploads end at once, and they cannot log in or recover. Files that they shared
 earlier stay available to the receivers.
 
@@ -485,7 +550,7 @@ action, the target and, for file actions, the size. The activity warnings are ma
 
 | Group | Actions |
 |---|---|
-| Accounts | Sign-up, activation, login, failed login, logout, password change, recovery started, finished and failed |
+| Accounts | Sign-up, activation, login, failed login, logout, password change, recovery started, finished and failed, name changed, contact changed, account deleted |
 | Files | Upload, cancelled upload, download, share, removed share, delete, repair |
 | Admin | Invite created and removed, user disabled and enabled, space limits, sign-up mode, activity warning closed as fine or handled |
 
@@ -548,8 +613,11 @@ bytes. Errors have the form `{"detail": "a_short_code"}`.
 | `POST /api/recovery/start`, `/password`, `/finish` | Anyone with a recovery code |
 | `POST /api/logout`, `GET /api/account` | Logged in |
 | `POST /api/password/start`, `/finish` | Logged in, with the current password |
+| `PUT /api/account/name` | Logged in |
+| `POST /api/account/contact/start`, `/finish`, `POST /api/account/delete` | Logged in, with the current password |
 | `GET /api/overview` | Admin |
 | `GET` and `POST /api/invites`, `DELETE /api/invites/{id}` | Admin |
+| `POST /api/invites/admin` | Admin, with the current password |
 | `GET /api/users`, `POST /api/users/{id}/disable`, `/enable`, `PUT /api/users/{id}/space-limit` | Admin |
 | `GET` and `PUT /api/settings` | Admin |
 | `GET /api/audit`, optionally for one user | Admin |
@@ -595,17 +663,23 @@ see the admin pages and users see their files.
   direction of text are shown as their code, such as `U+202E`, and saved as `_`. The real
   file type is shown separately. The zero-width joiners stay, because emoji and some
   languages need them and they cannot move text.
+- Animations use CSS and small scripts of the project, without a library. They only move things that are
+  already on the page. The loop on the home page has a pause button. With "reduce motion" in the
+  system settings nothing moves.
 - Fonts are part of the project. The policy allows `font-src 'self'`.
 
 ## Tables
 
 | Table | Main contents |
 |---|---|
-| `users` | Username, role, state, OPAQUE record, public key, encrypted private key, encrypted share 1, share 2, recovery proof hash, encrypted known-keys list and its version, own space limit |
+| `users` | User ID (`username`), role, state, public key, encrypted private key, share 2, recovery proof hash, encrypted known-keys list and its version, own space limit |
+| `login_names` | User ID, email or phone, its kind, the user, OPAQUE record, encrypted share 1 |
+| `user_details` | First and last name |
+| `deleted_usernames` | Keyed hashes of the user IDs of deleted accounts |
 | `app_settings` | One row: sign-up mode, normal space limit, total space limit |
 | `invites` | Hash of the invite token, future user ID, role, expiry, used time |
 | `sessions` | Hash of the session token, user, expiry |
-| `files` | Owner, state, size, number of chunks, encrypted details, file hash |
+| `files` | Owner, state, size, number of chunks, encrypted details, encrypted folder, file hash |
 | `uploads` | File, expiry, finished time |
 | `chunks` | File, chunk number, SHA-256 of the encrypted chunk |
 | `pieces` | File, chunk number, node, SHA-256, whether the node has stored it |

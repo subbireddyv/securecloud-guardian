@@ -5,7 +5,8 @@ tested. A defence marked with a later phase is not built or not fully tested yet
 
 ## What is protected
 
-- The content, names and types of files
+- The content, names, types and folders of files
+- The names, email addresses and phone numbers of users, against other users and outsiders
 - Passwords, private keys, master keys and file keys
 - Who may download a file
 - Files when up to two storage nodes are lost or damaged
@@ -33,7 +34,8 @@ tested. A defence marked with a later phase is not built or not fully tested yet
 | Reuse a nonce through a retry or rename | Retries send the same bytes; details cannot change | Phase 2 |
 | Guess passwords from a stolen database | OPAQUE's setup is not in the database | Phase 3 |
 | Reuse a captured login message | Login state works once and expires after 60 seconds | Phase 3 |
-| Find valid usernames through login or recovery | The OPAQUE identifier is the username, and every failure gets the same reply | Phase 3 |
+| Find valid user IDs, emails or phones through login or recovery | The typed name is the OPAQUE identifier, and every failure gets the same reply | Phase 3 |
+| Find which user ID belongs to an email or phone | Each has its own OPAQUE record. The user ID is given out only after the password or the recovery code | Phase 4 |
 | Send requests from another program on localhost | Origin check on every request that changes something | Phase 3 |
 | Avoid request limits with a false address header | nginx overwrites the header | Phase 3 |
 | Use up the disk | Storage limit per user and for the whole system, exact chunk sizes, expired uploads are removed | Phases 3 and 4 |
@@ -42,11 +44,19 @@ tested. A defence marked with a later phase is not built or not fully tested yet
 | Replace a file's content, as a receiver who knows the file key and controls the server | The file hash is in the HPKE info, and the browser recalculates it | Phase 2 |
 | Pretend that a file came from someone else | HPKE auth mode uses the sender's private key | Phase 2 |
 | Swap a receiver's public key | Fingerprints and an encrypted known-keys list. A changed key stops sharing | Phase 4 |
-| Become an admin through sign-up | Sign-up always creates the role `user`. Admin invites come only from a command on the server | Phase 4 |
+| Become an admin through sign-up | Sign-up always creates the role `user`. An admin account needs a code from an admin or from a command on the server | Phase 4 |
+| Make another admin from an open page of an admin | It needs the admin's password again, the code works once within 24 hours, and the audit log records it | Phase 4 |
+| Use the public login of the online demo in the real app | There is no default account, and the password rule refuses that password | Phase 4 |
+| Read the personal details of others | Only the person and admins get them from the server, checked on every request | Phase 4 |
+| Find personal details in logs or the audit log | The audit log holds random IDs only, and database errors do not repeat values. A test searches for them | Phase 4 |
+| Delete an account from an open page | It needs the password and a confirmation | Phase 4 |
+| Take the user ID of a deleted account to look like its owner | It can never be used again. Only a keyed hash of it is kept | Phase 4 |
+| Trick a computer with a folder name such as `..` | Such names are refused before the upload and after decryption | Phase 4 |
+| Move a file into another folder, as the server | The folder is encrypted together with the file ID | Phase 4 |
 | Fill the system with new accounts | Limits on new and waiting accounts, and an admin can switch to invite only | Phase 4 |
 | Collect the names of all users | A person is found only by exact name, with a rate limit. Only admins see a list | Phase 4 |
 | Lock everybody out of the admin pages | One active admin always remains | Phase 4 |
-| Take over an account through an open session | A password change needs the current password | Phase 4 |
+| Take over an account through an open session | A new password, email or phone needs the current password | Phase 4 |
 | See files after a logout, in the page or with Back | Logout and expiry stop transfers and remove keys and names from the page | Phase 4 |
 | Find a password in the audit log | A name typed for an unknown user is never recorded | Phase 4 |
 | Download after access is removed | Access is checked on every request | Phase 5 |
@@ -98,8 +108,20 @@ Losing it loses every wrapped key, and so every file.
 
 **Loss of both the password and the recovery code.** Nobody can restore the files.
 
-**Visible information.** The server sees user names, file sizes, times, and who
-shares with whom. The activity warnings use this information, so they need no new data.
+**Personal details, against the person who runs the server.** Names, email addresses and phone
+numbers are not encrypted in the database, because an admin must be able to see them. Whoever runs the
+server or steals a copy of the database can read them, and so can every admin. Backups hold them too, also
+after an account was deleted.
+
+**Email addresses and phone numbers of somebody else.** The app sends no messages, so it cannot check them.
+Somebody can sign up with an address that is not theirs. The real owner then cannot use it in this app.
+An admin can only disable that account. Do not trust these details as proof of who somebody is.
+
+**An admin who invites a friend.** Every admin can make more admins. If an admin is disabled later, the
+accounts that they invited stay. A code that is not used yet can be removed on the page Invites.
+
+**Visible information.** The server sees user IDs, file sizes, times, whether a file is in a folder,
+and who shares with whom. The activity warnings use this information, so they need no new data.
 
 **An attacker who goes slowly.** The activity warnings start with fixed limits, which anybody can
 read in the code. Somebody who copies a few files a day stays below them. In the tests with simulated
@@ -141,10 +163,11 @@ saved today could be opened later.
 Another web server on `localhost` could read the session cookie if you open its page.
 It could then act as you, but the cookie does not open any key.
 
-**Names of accounts.** Sign-up shows if a name is taken, because two people cannot have the
+**Names of accounts.** Sign-up shows if a user ID, email or phone is taken, because two people cannot have the
 same one. With open sign-up, anyone can test names this way, 10 per minute and address. Any
 user can also look up an exact name. Login and recovery do not show it. The app
-treats a username as public, so it should not contain anything private.
+treats a user ID as public, so it should not contain anything private. For an email address or a phone
+number, this means that somebody can find out if it has an account here.
 
 **A file name shown before the download.** The browser checks the name against the
 sender's hash only when the whole file has arrived. Before that, a receiver who also
@@ -154,6 +177,10 @@ controls the server could show a wrong name.
 
 **Use without HTTPS on other devices.** The app listens only on this computer. Any
 other setup needs HTTPS.
+
+**The online demo.** It is not a safe place for files. The server is in the page, the data is stored in the
+visitor's browser, and other project pages of the same GitHub account could read that. It is described in
+[The browser demo](demo.md).
 
 ## What Shamir sharing adds
 

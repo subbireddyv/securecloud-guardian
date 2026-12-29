@@ -104,31 +104,113 @@ activity at odd hours were missed. [Details and all results](docs/activity-warni
 
 ## Run it
 
-You need Windows and [Docker Desktop](https://www.docker.com/products/docker-desktop/). In PowerShell, in
-the folder of the project:
+The app runs on your own computer, in Docker. Docker gets everything else that the app needs.
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and
+   [Git](https://git-scm.com/downloads). Start Docker Desktop and wait until it is running.
+
+2. Open a terminal (on Windows: PowerShell) and get the project:
+
+   ```powershell
+   git clone https://github.com/subbireddyv/securecloud-guardian.git
+   cd securecloud-guardian
+   ```
+
+   Without Git: on the GitHub page, choose **Code > Download ZIP**, unpack it, and open the terminal in
+   the folder that has `compose.yaml` in it.
+
+3. Start the app:
+
+   ```powershell
+   docker compose up --build -d --wait
+   ```
+
+   The first start takes longer, because it downloads and builds everything. It took about one minute on
+   the test laptop. With slower internet it takes longer.
+
+4. Open http://localhost:8090 and choose **Create an account**. Save the recovery code, because it is shown
+   only once. Then log in.
+
+5. To make an admin, run this command. It prints an invite code:
+
+   ```powershell
+   docker compose exec backend python -m app.cli invite-admin
+   ```
+
+   Log out, choose **Create an account** again, then **I have an invite code**. This makes a new account. Your
+   first account stays a normal one.
+
+6. Stop the app. Your files and accounts stay, and step 3 starts it again:
+
+   ```powershell
+   docker compose down
+   ```
+
+   `docker compose down -v` also **deletes all files, accounts and keys of the app**. You cannot undo this.
+
+**Windows, Mac and Linux:** these steps were tested on Windows 11. The automatic checks on GitHub also build
+and start the app on Ubuntu Linux. It was not tested on a Mac.
+
+### Run the browser demo
+
+The [demo](docs/demo.md) needs no account and stores nothing. In the same folder:
 
 ```powershell
-docker compose up --build -d --wait
-start http://localhost:8090
+docker compose -f compose.demo.yaml up --build -d --wait
 ```
 
-Create an account on the page. To become an admin, sign up with the invite code from this command:
+Open http://localhost:8092/securecloud-guardian/. To stop it:
 
 ```powershell
-docker compose exec backend python -m app.cli invite-admin
+docker compose -f compose.demo.yaml down
 ```
 
-Stop it and keep the data:
+### If something goes wrong
+
+**"failed to connect to the docker API"**: Docker is not running. Start Docker Desktop, wait until it is
+running, and try again.
+
+**"port is already allocated"** or another error about port 8090: another program uses this port. The first
+command shows if it is a Docker container. On Windows, the second one shows the process ID of any program in
+the last column:
 
 ```powershell
-docker compose down
+docker ps --filter publish=8090
+netstat -ano | findstr :8090
 ```
 
-Adding `-v` to the last command also deletes all files, accounts and secrets.
+Stop that program and start the app again. Or use another port, for example 8095: save this as
+`compose.override.yaml` next to `compose.yaml`, start again, and open http://localhost:8095.
 
-After a node was down, `docker compose exec backend python -m app.cli repair` makes missing pieces again.
+```yaml
+services:
+  web:
+    ports: !override ["127.0.0.1:8095:8090"]
+  backend:
+    environment:
+      GUARDIAN_ALLOWED_ORIGIN: http://localhost:8095
+```
 
-To run all checks in a separate copy of the app:
+**A service is "unhealthy" or has stopped**: look at the list, then read the messages of that service, here
+`node2`, and restart it:
+
+```powershell
+docker compose ps -a
+docker compose logs --tail 50 node2
+docker compose restart node2
+```
+
+`init`, `db-roles` and `migrate` should say `Exited (0)`. They only prepare the start.
+
+### Other commands
+
+After a node was down, this makes missing pieces again:
+
+```powershell
+docker compose exec backend python -m app.cli repair
+```
+
+This runs all checks in a separate copy of the app, on Windows:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\check.ps1

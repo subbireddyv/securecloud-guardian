@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { logIn, openPage, saveState, signUp, type TestPage } from "./helpers";
+import { detailsOf, logIn, openPage, saveState, signUp, type TestPage } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -31,23 +31,26 @@ test.beforeAll(async ({ browser }) => {
 test("the first admin signs up with the invite from the command", async () => {
   const invite = process.env["ADMIN_INVITE"] ?? "";
   const result = await admin.evaluate(
-    async ([token, name, password]) => {
+    async ([account, somebodyElse]) => {
       const { api } = window as unknown as TestPage;
       const attempt = (call: Promise<unknown>) =>
         call.then(
           () => "none",
           (error: { code?: string; name: string }) => error.code ?? error.name,
         );
-      const recovery = await api.signUp(token, name, password);
+      const recovery = await api.signUp(account);
       const groups = recovery.code.split("-");
       const right = recovery.askedGroups.map((position) => groups[position] ?? "");
-      const beforeCheck = await attempt(api.logIn(name, password));
+      const beforeCheck = await attempt(api.logIn(account.username, account.password));
       const wrongGroups = await attempt(recovery.confirm(["AAAA", "BBBB", "CCCC"]));
       await recovery.confirm(right.map((group) => ` ${group.toLowerCase()} `));
-      const inviteAgain = await attempt(api.signUp(token, "somebody-else", password));
+      const inviteAgain = await attempt(api.signUp({ ...account, ...somebodyElse }));
       return { beforeCheck, wrongGroups, inviteAgain, asked: recovery.askedGroups.length };
     },
-    [invite, ADMIN.name, ADMIN.password] as const,
+    [
+      { ...detailsOf(ADMIN.name), password: ADMIN.password, inviteToken: invite },
+      detailsOf("somebody-else"),
+    ] as const,
   );
   expect(result).toEqual({
     beforeCheck: "login_failed",
@@ -286,7 +289,7 @@ test("a forgotten password can be replaced with the recovery code", async () => 
       const swapped = code.startsWith("A") ? `B${code.slice(1)}` : `A${code.slice(1)}`;
       const mistyped = await attempt(api.recover("alice", swapped));
       const wrongName = await attempt(api.recover("nobody-here", code));
-      const setPassword = await api.recover("Alice", code);
+      const { setPassword, username } = await api.recover("Alice@example.com", code);
       const recovery = await setPassword(newPassword);
       // Nothing has changed yet, so the old password still works.
       const oldBefore = await attempt(api.logIn("alice", oldPassword));
@@ -297,6 +300,7 @@ test("a forgotten password can be replaced with the recovery code", async () => 
         errors: {
           mistyped,
           wrongName,
+          username,
           oldBefore,
           oldSession: await attempt(session.listFiles()),
           oldPassword: await attempt(api.logIn("alice", oldPassword)),
@@ -309,6 +313,7 @@ test("a forgotten password can be replaced with the recovery code", async () => 
   expect(result.errors).toEqual({
     mistyped: "RecoveryCodeError",
     wrongName: "recovery_failed",
+    username: "alice",
     oldBefore: "none",
     oldSession: "login_required",
     oldPassword: "login_failed",

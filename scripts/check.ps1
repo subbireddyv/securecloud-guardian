@@ -26,7 +26,7 @@ function Invoke-Setup([scriptblock]$Command) {
 }
 
 function Invoke-BrowserTest([string]$Name, [string]$Tag) {
-    Invoke-Check $Name { Invoke-Compose run --rm --no-deps browser-check npx playwright test nodes pages warnings --grep "@$Tag" }
+    Invoke-Check $Name { Invoke-Compose run --rm --no-deps browser-check npx playwright test nodes pages warnings migrated --grep "@$Tag" }
 }
 
 try {
@@ -53,7 +53,7 @@ try {
 
     Invoke-Setup { Invoke-Compose up -d --wait @app }
     $env:ADMIN_INVITE = Invoke-Compose exec -T backend python -m app.cli invite-admin | Select-Object -Last 1
-    Invoke-Check "browser: full flow" { Invoke-Compose run --rm --no-deps browser-check npx playwright test csp flow limit pages story --grep-invert "@" }
+    Invoke-Check "browser: full flow" { Invoke-Compose run --rm --no-deps browser-check npx playwright test csp flow limit pages personal story --grep-invert "@" }
 
     Invoke-Setup { Invoke-Compose stop node2 }
     Invoke-BrowserTest "browser: one node down" "one-down"
@@ -109,6 +109,13 @@ try {
     foreach ($node in 1..5 | ForEach-Object { "node$_" }) {
         Invoke-Check "$node secrets" { cmd /c "$compose exec -T $node python - < tests\check_node_secrets.py" }
     }
+
+    # Back to the tables without personal details and forward again, as for an older installation.
+    Invoke-Setup { Invoke-Compose stop backend }
+    Invoke-Setup { Invoke-Compose run --rm migrate alembic downgrade 0005 }
+    Invoke-Setup { Invoke-Compose run --rm migrate alembic upgrade head }
+    Invoke-Setup { Invoke-Compose up -d --wait @app }
+    Invoke-BrowserTest "browser: accounts from before the personal details" "migrated"
 
     # Last, because these tests leave broken files behind.
     Invoke-Check "backend-check" { Invoke-Compose run --rm --no-deps backend-check }

@@ -36,10 +36,10 @@ test("the policy allows WebAssembly but no eval or inline scripts", async ({ req
 test("the login library works under the policy", async ({ page }) => {
   const problems = await recordProblems(page);
   await page.goto("/login");
-  await page.getByLabel("Username").fill("nobody-here");
+  await page.getByLabel("User ID").fill("nobody-here");
   await page.getByLabel("Password", { exact: true }).fill("wrong");
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByText("Wrong username or password.")).toBeVisible();
+  await expect(page.getByText("Wrong user name or password.")).toBeVisible();
   expect(await violations(page)).toEqual([]);
   // The failed login is also sent to the server, for the audit log. Chromium notes the 401.
   expect(problems).toEqual([expect.stringContaining("status of 401")]);

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
@@ -50,6 +51,31 @@ export async function logIn(page: Page, username: string, password: string): Pro
   );
 }
 
+/** Made-up details that are different for every user ID. */
+export function detailsOf(username: string) {
+  const name = username.trim().toLowerCase();
+  const number = parseInt(createHash("sha256").update(name).digest("hex").slice(0, 12), 16) % 1e7;
+  return {
+    username,
+    firstName: "Maya",
+    lastName: "Example",
+    email: `${name}@example.com`,
+    phone: `+1555${String(number).padStart(7, "0")}`,
+  };
+}
+
+/** Fills in the whole sign-up form, except the invite code. */
+export async function fillSignUp(page: Page, username: string, password: string): Promise<void> {
+  const details = detailsOf(username);
+  await page.getByLabel("First name").fill(details.firstName);
+  await page.getByLabel("Last name").fill(details.lastName);
+  await page.getByLabel("Phone number").fill(details.phone);
+  await page.getByLabel("Email").fill(details.email);
+  await page.getByLabel("User ID").fill(username);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Re-enter password", { exact: true }).fill(password);
+}
+
 export async function signUp(
   page: Page,
   invite: string | undefined,
@@ -57,13 +83,13 @@ export async function signUp(
   password: string,
 ): Promise<string> {
   return page.evaluate(
-    async ([token, name, secret]) => {
+    async (account) => {
       const { api } = window as unknown as TestPage;
-      const recovery = await api.signUp(token, name, secret);
+      const recovery = await api.signUp(account);
       const groups = recovery.code.split("-");
       await recovery.confirm(recovery.askedGroups.map((position) => groups[position] ?? ""));
       return recovery.code;
     },
-    [invite, username, password] as const,
+    { ...detailsOf(username), password, inviteToken: invite },
   );
 }

@@ -33,7 +33,8 @@ secrets = {name: state[name].encode() for name in (
     "password", "oldPassword", "adminPassword", "recoveryCode", "newRecoveryCode",
     "fileName", "marker", "storyPassword", "storyNewPassword", "storyLaterPassword",
     "storyOldCode", "storyNewCode", "storyFileName", "unknownName", "invite",
-    "warningsPassword",
+    "warningsPassword", "accountsPassword", "accountsNewPassword", "deletedUsername",
+    "deletedFirstName", "deletedLastName", "deletedEmail",
 )}
 for name in ("recoveryCode", "newRecoveryCode", "storyOldCode", "storyNewCode"):
     plain = secrets[name].replace(b"-", b"")
@@ -52,12 +53,27 @@ assert binary("wrappedKey").hex().encode() in dump_and_logs, "binary columns are
 assert re.search(rb"Uvicorn running", dump_and_logs), "the logs are missing"
 assert any(binary("chunkStart") in piece for piece in pieces), "the node data is missing"
 
+# Names, email addresses and phone numbers may be in the tables of the users, and nowhere else.
+dump, _, logs = dump_and_logs.partition(b"-- PostgreSQL database dump complete")
+audit_log = re.search(rb"\nCOPY public\.audit_log .*?\n\\\.\n", dump, re.DOTALL)
+personal = {name: state[name].encode() for name in ("keptEmail", "keptPhone")}
+assert audit_log and b"account.deleted" in audit_log[0], "the audit log is missing"
+assert re.search(rb"Uvicorn running", logs), "the dump and the logs are not told apart"
+for name, value in personal.items():
+    assert value in dump, f"{name} is not found where it belongs"
+
 leaks = [
     f"{name} in {place}"
     for name, secret in secrets.items()
     for form in forms(secret)
     for place, data in (("database or logs", [dump_and_logs]), ("nodes", [*pieces, names]))
     if any(form in item for item in data)
+]
+leaks += [
+    f"{name} in {place}"
+    for name, value in personal.items()
+    for place, data in (("the audit log", audit_log[0]), ("logs", logs), ("nodes", b"".join(pieces)))
+    if value in data
 ]
 if leaks:
     sys.exit("LEAK: " + ", ".join(sorted(set(leaks))))

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { readState, saveState } from "./helpers";
+import { fillSignUp, readState, saveState } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -56,7 +56,7 @@ const openPage = (page: Page, title: string) =>
   menu(page).getByRole("link", { name: title, exact: true }).click();
 
 async function fillLogin(page: Page, name: string, secret: string): Promise<void> {
-  await page.getByLabel("Username").fill(name);
+  await page.getByLabel("User ID").fill(name);
   await password(page).fill(secret);
   await page.getByRole("button", { name: "Log in" }).click();
 }
@@ -95,12 +95,12 @@ async function keepRecoveryCode(page: Page, finish: string): Promise<string> {
 
 test("sign-up shows the rules, and the recovery code once", async () => {
   await carla.getByRole("link", { name: "Create an account" }).click();
-  await carla.getByLabel("Username").fill("Carla");
+  await fillSignUp(carla, "Carla", "");
   const rules = carla.getByRole("list", { name: "Rules for the password" }).getByRole("listitem");
   await expect(rules).toHaveCount(7);
   const states = async () =>
     (await rules.allTextContents()).map((text) => (text.endsWith(": done") ? "x" : "-")).join("");
-  // Length, upper, lower, number, special, common, username.
+  // Length, upper, lower, number, special, common, user ID.
   for (const [typed, expected] of [
     ["", "-------"],
     ["tr4", "--xx-xx"],
@@ -117,7 +117,8 @@ test("sign-up shows the rules, and the recovery code once", async () => {
     await carla.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(carla.getByRole("heading", { name: "Create an account" })).toBeVisible();
   }
-  await expect(carla.getByRole("alert")).toContainText("does not meet every rule");
+  await expect(password(carla)).toHaveAccessibleDescription(/does not meet every rule/);
+  await expect(password(carla)).toBeFocused();
 
   await expect(password(carla)).toHaveAttribute("type", "password");
   await carla.getByRole("button", { name: "Show password" }).click();
@@ -129,6 +130,11 @@ test("sign-up shows the rules, and the recovery code once", async () => {
   carla.on("request", (request) => sent.push(request.postData() ?? ""));
   await password(carla).fill(CARLA.password);
   expect(await states()).toBe("xxxxxxx");
+  const repeated = password(carla, "Re-enter password");
+  await repeated.fill(`${CARLA.password}x`);
+  await carla.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(repeated).toHaveAccessibleDescription("The two passwords are not the same.");
+  await repeated.fill(CARLA.password);
   await carla.getByRole("button", { name: "Continue", exact: true }).click();
   carlaCode = await keepRecoveryCode(carla, "Create the account");
   await expect(carla.getByText("Your account is ready.")).toBeVisible();
@@ -140,11 +146,12 @@ test("sign-up shows the rules, and the recovery code once", async () => {
 
 test("a taken name is refused with a clear message", async () => {
   await dan.goto("/signup");
-  await dan.getByLabel("Username").fill(CARLA.name);
-  await password(dan).fill(DAN.password);
+  await fillSignUp(dan, DAN.name, DAN.password);
+  await dan.getByLabel("User ID").fill(CARLA.name);
   await dan.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(dan.getByRole("alert")).toContainText("This username is taken.");
-  await dan.getByLabel("Username").fill(DAN.name);
+  await expect(dan.getByLabel("User ID")).toHaveAccessibleDescription(/This user ID is taken\./);
+  await expect(dan.getByRole("alert")).toContainText("Some fields need a change.");
+  await dan.getByLabel("User ID").fill(DAN.name);
   await dan.getByRole("button", { name: "Continue", exact: true }).click();
   await keepRecoveryCode(dan, "Create the account");
   await fillLogin(dan, DAN.name, DAN.password);
@@ -165,15 +172,14 @@ test("two people cannot get the same name at the same moment", async ({ browser 
       await route.continue();
     });
     await page.goto("/signup");
-    await page.getByLabel("Username").fill("grace");
-    await password(page).fill(DAN.password);
+    await fillSignUp(page, "grace", DAN.password);
   }
   await Promise.all(
     pages.map((page) => page.getByRole("button", { name: "Continue", exact: true }).click()),
   );
   const outcome = async (page: Page) => {
     const code = page.getByRole("heading", { name: "Save your recovery code" });
-    const taken = page.getByText("This username is taken.");
+    const taken = page.getByText("This user ID is taken.");
     await expect(code.or(taken)).toBeVisible();
     return (await taken.isVisible()) ? "taken" : "accepted";
   };
@@ -187,7 +193,7 @@ test("a wrong login says the same for a wrong name and a wrong password", async 
     [UNKNOWN_NAME, CARLA.password],
   ] as const) {
     await fillLogin(carla, name, secret);
-    await expect(carla.getByRole("alert")).toHaveText("Wrong username or password.");
+    await expect(carla.getByRole("alert")).toHaveText("Wrong user name or password.");
     await expect(carla.getByRole("button", { name: "Log in" })).toBeEnabled();
   }
   await expect(carla.getByRole("list", { name: "Rules for the password" })).toHaveCount(0);
@@ -205,16 +211,16 @@ test("upload, find the person, compare the key and share", async () => {
   await row(carla, FILE).getByRole("button", { name: "Share" }).click();
   const dialog = carla.getByRole("dialog", { name: `Share ${FILE}` });
   const find = async (name: string) => {
-    await dialog.getByLabel("Exact username").fill(name);
+    await dialog.getByLabel("Exact user ID").fill(name);
     await dialog.getByRole("button", { name: "Find" }).click();
   };
   // Part of a name finds nobody, and the page never offers a list.
   for (const name of ["da", "da*", "test-admin"]) {
     await find(name);
-    await expect(dialog.getByRole("alert")).toContainText("Nobody has exactly this username.");
+    await expect(dialog.getByRole("alert")).toContainText("Nobody has exactly this user ID.");
   }
   await find(CARLA.name);
-  await expect(dialog.getByRole("alert")).toContainText("your own username");
+  await expect(dialog.getByRole("alert")).toContainText("your own user ID");
 
   await find(DAN.name);
   const key = dialog.getByRole("region", { name: "Key of dan" });
@@ -270,7 +276,7 @@ test("a changed key stops the sharing until it is confirmed", async () => {
   });
   await row(carla, "second.txt").getByRole("button", { name: "Share" }).click();
   const dialog = carla.getByRole("dialog");
-  await dialog.getByLabel("Exact username").fill(DAN.name);
+  await dialog.getByLabel("Exact user ID").fill(DAN.name);
   await dialog.getByRole("button", { name: "Find" }).click();
   await expect(dialog).toContainText("The key of dan has changed.");
   await expect(dialog.getByText("Key changed", { exact: true })).toBeVisible();
@@ -391,7 +397,7 @@ test("the recovery code replaces a forgotten password", async () => {
   await carla.goto("/login");
   await carla.getByRole("link", { name: "Forgot your password?" }).click();
   const send = async (code: string) => {
-    await carla.getByLabel("Username").fill(CARLA.name);
+    await carla.getByLabel("User ID").fill(CARLA.name);
     await carla.getByLabel("Recovery code").fill(code);
     await carla.getByRole("button", { name: "Continue" }).click();
   };
@@ -408,13 +414,13 @@ test("the recovery code replaces a forgotten password", async () => {
   expect(newCode).not.toBe(carlaCode);
   await expect(carla.getByText("Your new password is saved.")).toBeVisible();
   await fillLogin(carla, CARLA.name, CARLA.password);
-  await expect(carla.getByRole("alert")).toHaveText("Wrong username or password.");
+  await expect(carla.getByRole("alert")).toHaveText("Wrong user name or password.");
   await fillLogin(carla, CARLA.name, NEW_PASSWORD);
   await expect(row(carla, FILE)).toBeVisible();
 
   await carla.goto("/recover");
   await send(carlaCode);
-  await expect(carla.getByRole("alert")).toContainText("The username or recovery code is wrong");
+  await expect(carla.getByRole("alert")).toContainText("The user ID or recovery code is wrong");
   saveState({ storyOldCode: carlaCode, storyNewCode: newCode });
 });
 
@@ -436,7 +442,7 @@ test("the password can be changed on the Account page", async () => {
   await expect(row(carla, FILE)).toBeVisible();
   await menu(carla).getByRole("button", { name: "Log out" }).click();
   await fillLogin(carla, CARLA.name, NEW_PASSWORD);
-  await expect(carla.getByRole("alert")).toHaveText("Wrong username or password.");
+  await expect(carla.getByRole("alert")).toHaveText("Wrong user name or password.");
   await fillLogin(carla, CARLA.name, LATER_PASSWORD);
   await expect(row(carla, FILE)).toBeVisible();
 });
@@ -495,7 +501,7 @@ test("an admin disables and enables a user", async () => {
   await carla.getByTestId("file-input").setInputFiles({ name: "x.txt", mimeType: "", buffer: Buffer.from("x") });
   await expect(carla.getByText("Your login has ended.")).toBeVisible();
   await fillLogin(carla, CARLA.name, LATER_PASSWORD);
-  await expect(carla.getByRole("alert")).toHaveText("Wrong username or password.");
+  await expect(carla.getByRole("alert")).toHaveText("Wrong user name or password.");
   await carlasRow.getByRole("button", { name: "Enable carla" }).click();
   await expect(admin.getByText("carla is enabled.")).toBeVisible();
   await fillLogin(carla, CARLA.name, LATER_PASSWORD);
@@ -534,15 +540,14 @@ test("invite-only mode", async ({ browser }) => {
   const page = await openBrowser(browser);
   await page.goto("/signup");
   await expect(page.getByText("Sign-up is by invite only.")).toBeVisible();
-  await page.getByLabel("Username").fill("frank");
-  await password(page).fill(DAN.password);
+  await fillSignUp(page, "frank", DAN.password);
   for (const [code, message] of [
     ["too-short", "not a complete invite code"],
     ["x".repeat(43), "This invite code is wrong"],
   ] as const) {
     await page.getByLabel("Invite code").fill(code);
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(page.getByRole("alert")).toContainText(message);
+    await expect(page.getByLabel("Invite code")).toHaveAccessibleDescription(new RegExp(message));
   }
   await page.getByLabel("Invite code").fill(invite);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -606,7 +611,7 @@ test("a false address header does not avoid the request limit", async ({ request
         "X-Real-IP": `10.1.1.${String(i)}`,
         "X-Forwarded-For": `10.1.2.${String(i)}`,
       },
-      data: { username: "nobody-here", recoveryProof: "A".repeat(43) },
+      data: { loginName: "nobody-here", recoveryProof: "A".repeat(43) },
     });
     statuses.push(reply.status());
   }

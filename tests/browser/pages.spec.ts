@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { readState } from "./helpers";
+import { fillSignUp, readState } from "./helpers";
 
 const FIRST = "quarterly-salaries-zebra.txt";
 
@@ -14,7 +14,7 @@ const useLightMode = (page: Page) => page.addInitScript(() => localStorage.setIt
 
 async function logIn(page: Page, name = "alice", password = readState()["password"]): Promise<void> {
   await page.goto("/login");
-  await page.getByLabel("Username").fill(name);
+  await page.getByLabel("User ID").fill(name);
   await page.getByLabel("Password", { exact: true }).fill(password ?? "");
   await page.getByRole("button", { name: "Log in" }).click();
   if (name === "test-admin") {
@@ -109,7 +109,7 @@ test("everything works with the keyboard alone", async ({ page }) => {
   await keyboard.press("Tab");
   await keyboard.type("wrong");
   await keyboard.press("Enter");
-  await expect(page.getByRole("alert")).toHaveText("Wrong username or password.");
+  await expect(page.getByRole("alert")).toHaveText("Wrong user name or password.");
   await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
   await keyboard.type(readState()["password"] ?? "");
   await keyboard.press("Enter");
@@ -149,7 +149,7 @@ test("login does not freeze the page and leaves nothing behind", async ({ page }
     }, 5);
   });
   const worker = page.waitForEvent("worker");
-  await page.getByLabel("Username").fill("alice");
+  await page.getByLabel("User ID").fill("alice");
   await page.getByLabel("Password", { exact: true }).fill(readState()["password"] ?? "");
   await page.getByRole("button", { name: "Log in" }).click();
   expect((await worker).url()).toContain("passwordWorker");
@@ -446,9 +446,9 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
       await expect(row(page, "checked.txt")).toHaveCount(0);
       await row(page, FIRST).getByRole("button", { name: "Share" }).click();
-      await page.getByLabel("Exact username").fill("nobody-here");
+      await page.getByLabel("Exact user ID").fill("nobody-here");
       await page.getByRole("button", { name: "Find" }).click();
-      await expect(page.getByText("Nobody has exactly this username.")).toBeVisible();
+      await expect(page.getByText("Nobody has exactly this user ID.")).toBeVisible();
       await checkAccessibility(page, "share dialog");
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Account menu" }).click();
@@ -467,8 +467,10 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/signup");
       await page.getByLabel("Password", { exact: true }).fill("Half-done");
       await checkAccessibility(page, "sign-up");
-      await page.getByLabel("Username").fill(`checks-${theme}-${String(width)}`);
-      await page.getByLabel("Password", { exact: true }).fill("Nine-9-lanterns");
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await expect(page.getByLabel("First name")).toBeFocused();
+      await checkAccessibility(page, "sign-up with problems");
+      await fillSignUp(page, `checks-${theme}-${String(width)}`, "Nine-9-lanterns");
       await page.getByRole("button", { name: "Continue", exact: true }).click();
       await expect(page.getByTestId("recovery-code")).toBeVisible();
       await checkAccessibility(page, "recovery code");

@@ -55,7 +55,7 @@ test("four users work for some days @history", async ({ browser }) => {
 
 const adminPage = async (page: Page) => {
   await page.goto("/login");
-  await page.getByLabel("Username").fill("test-admin");
+  await page.getByLabel("User ID").fill("test-admin");
   await page.getByLabel("Password", { exact: true }).fill(readState()["adminPassword"] ?? "");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();

@@ -40,7 +40,8 @@ jobs:
       - run: docker compose -f compose.demo.yaml up -d --build --wait demo
       - run: docker compose -f compose.demo.yaml run --rm --build --no-deps demo-check
 
-  # scripts/check.ps1 also tests a 400 MiB file, stopped nodes, the repair and the warnings.
+  # scripts/check.ps1 also tests a 400 MiB file, ten transfers at once, stopped nodes, the repair
+  # and a stopped activity service.
   app:
     name: whole app
     runs-on: ubuntu-24.04
@@ -59,6 +60,18 @@ jobs:
           ADMIN_INVITE=$($APP exec -T backend python -m app.cli invite-admin | tail -n 1)
           export ADMIN_INVITE
           $APP run --rm --no-deps browser-check npx playwright test csp flow limit pages story --grep-invert "@"
+      # Not directly after the browser tests, which use up the login limit of that minute.
+      - name: Some days of activity
+        run: |
+          sleep 60
+          $APP run --rm --no-deps browser-check npx playwright test nodes pages warnings --grep "@history"
+          $APP exec -T db psql -q -U postgres guardian -v names=wanda,walter,wilma,winnie < tests/move_activity.sql
+      - name: Restart the activity service
+        run: |
+          $APP restart activity
+          $APP up -d --wait web backend auth activity db node1 node2 node3 node4 node5
+      - name: Activity warnings
+        run: $APP run --rm --no-deps browser-check npx playwright test nodes pages warnings --grep "@warnings"
       - name: Activity service
         run: |
           $APP run --rm --no-deps activity-check

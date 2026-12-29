@@ -10,7 +10,7 @@ const COMMON = [
   "shadow", "michael", "jordan", "hunter", "batman", "pokemon", "charlie", "freedom", "secret",
   "summer", "winter", "spring", "autumn", "google", "default", "zxcvbnm", "abcdef", "qwerty",
   "azerty", "asdfgh", "zxcvbn", "qazwsx", "access", "hello", "admin", "login", "guest", "root",
-  "test", "user", "pass", "love", "abcd", "abc", "asdf", "qwer", "zxcv", "qaz", "wsx",
+  "test", "user", "pass", "love", "demo", "cloud", "abcd", "abc", "asdf", "qwer", "zxcv", "qaz", "wsx",
 ].sort((a, b) => b.length - a.length);
 
 const LOOKALIKES: Record<string, string> = {

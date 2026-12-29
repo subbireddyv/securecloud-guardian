@@ -137,6 +137,8 @@ test.each([
 test.each([
   "Password123!", "P@ssw0rd2024!", "Welcome2024!!", "Qwertyuiop1!", "Admin123456!", "Aaaaaaaaaa1!",
   "Letmein12345!", "1L0vey0u!!!!!", "Summer2025!!!", "Abc123!Abc123!",
+  // The public login of the online demo.
+  "Demo@Cloud2026", "demo@Cloud2026!",
 ])("%s is a common password", (password) => {
   expect(unmet(password)).toEqual(["common"]);
 });

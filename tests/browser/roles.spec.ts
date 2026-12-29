@@ -55,6 +55,21 @@ test("the server refuses every admin call of a normal user", async () => {
   }
 });
 
+test("the public admin login of the online demo does not work here", async ({ page }) => {
+  const password = "Demo@Cloud2026";
+  await page.goto("/login");
+  await page.getByLabel("User ID").fill("admin");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Wrong user name or password.");
+  // Nobody can choose it either.
+  await page.goto("/signup");
+  await fillSignUp(page, "wants-demo", password);
+  await expect(page.getByText("Not a common password: not yet")).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("The password does not meet every rule in the list yet.")).toBeVisible();
+});
+
 test("a sign-up cannot ask for the role admin", async ({ request }) => {
   const { firstName, lastName, email, phone } = detailsOf("wants-more");
   const data = {

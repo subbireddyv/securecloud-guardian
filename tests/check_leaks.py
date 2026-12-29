@@ -34,7 +34,8 @@ secrets = {name: state[name].encode() for name in (
     "fileName", "marker", "storyPassword", "storyNewPassword", "storyLaterPassword",
     "storyOldCode", "storyNewCode", "storyFileName", "unknownName", "invite",
     "warningsPassword", "accountsPassword", "accountsNewPassword", "deletedUsername",
-    "deletedFirstName", "deletedLastName", "deletedEmail",
+    "deletedFirstName", "deletedLastName", "deletedEmail", "adminInvite",
+    "secondAdminPassword",
 )}
 for name in ("recoveryCode", "newRecoveryCode", "storyOldCode", "storyNewCode"):
     plain = secrets[name].replace(b"-", b"")

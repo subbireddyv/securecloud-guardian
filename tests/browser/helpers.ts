@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
-import type { Browser, Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 
 import type * as Client from "../../frontend/src/api";
 
@@ -74,6 +74,21 @@ export async function fillSignUp(page: Page, username: string, password: string)
   await page.getByLabel("User ID").fill(username);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Re-enter password", { exact: true }).fill(password);
+}
+
+/** Goes through the page with the recovery code, and returns the code. */
+export async function typeRecoveryCode(page: Page, finish: string): Promise<string> {
+  const code = page.getByTestId("recovery-code").locator("span");
+  await expect(code.first()).toBeVisible();
+  const groups = await code.allTextContents();
+  await page.getByRole("button", { name: "I saved the code" }).click();
+  const labels = page.locator("label", { hasText: /^Group/ });
+  await expect(labels).toHaveCount(3);
+  for (const label of await labels.allTextContents()) {
+    await page.getByLabel(label, { exact: true }).fill(groups[Number(label.slice(6)) - 1] ?? "");
+  }
+  await page.getByRole("button", { name: finish }).click();
+  return groups.join("-");
 }
 
 export async function signUp(

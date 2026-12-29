@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { detailsOf, fillSignUp, readState, saveState } from "./helpers";
+import { detailsOf, fillSignUp, readState, saveState, typeRecoveryCode } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -29,16 +29,6 @@ async function logIn(page: Page, name: string, password: string): Promise<void> 
 }
 
 const loggedIn = (page: Page) => expect(page.getByRole("heading", { level: 1, name: "My files" })).toBeVisible();
-
-async function typeRecoveryCode(page: Page, finish: string): Promise<string> {
-  const groups = await page.getByTestId("recovery-code").locator("span").allTextContents();
-  await page.getByRole("button", { name: "I saved the code" }).click();
-  for (const label of await page.locator("label", { hasText: /^Group/ }).allTextContents()) {
-    await field(page, label).fill(groups[Number(label.slice(6)) - 1] ?? "");
-  }
-  await page.getByRole("button", { name: finish }).click();
-  return groups.join("-");
-}
 
 test.beforeAll(async ({ browser }) => {
   maya = await (await browser.newContext()).newPage();
@@ -203,6 +193,8 @@ test("an account is deleted only with the password and a confirmation", async ()
   await maya.getByRole("button", { name: "Delete my account" }).click();
   const dialog = maya.getByRole("dialog", { name: "Delete your account?" });
   await expect(dialog).toContainText("can never be used again");
+  // Colours are measured at rest, not while the dialog fades in.
+  await maya.emulateMedia({ reducedMotion: "reduce" });
   const { violations } = await new AxeBuilder({ page: maya }).analyze();
   expect(violations.map(({ id }) => id)).toEqual([]);
   const confirm = dialog.getByRole("button", { name: "Delete my account" });

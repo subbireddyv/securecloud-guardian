@@ -59,7 +59,7 @@ jobs:
         run: |
           ADMIN_INVITE=$($APP exec -T backend python -m app.cli invite-admin | tail -n 1)
           export ADMIN_INVITE
-          $APP run --rm --no-deps browser-check npx playwright test csp flow limit pages personal story --grep-invert "@"
+          $APP run --rm --no-deps browser-check npx playwright test csp flow limit pages personal roles story --grep-invert "@"
       # Not directly after the browser tests, which use up the login limit of that minute.
       - name: Some days of activity
         run: |

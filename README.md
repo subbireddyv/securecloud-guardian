@@ -5,8 +5,10 @@ nodes, so the server never sees a readable file, a file name or a password.
 
 ![A file is encrypted in the browser and its pieces go to five storage nodes](docs/images/uploading.png)
 
-**Live demo:** *link follows*. It runs only in your browser, with a simulated server.
-[What is real in the demo](docs/demo.md)
+**Live demo:** https://subbireddyv.github.io/securecloud-guardian/ It runs only in your browser, with a
+simulated server. [What is real in the demo](docs/demo.md)
+
+**Read more:** [project document (PDF)](docs/SecureCloud-Guardian-Project-Document.pdf) · [presentation (PDF)](docs/SecureCloud-Guardian-Presentation.pdf)
 
 ## Main features
 

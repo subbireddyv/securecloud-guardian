@@ -565,3 +565,25 @@ async def test_large_chunks_do_not_block_other_requests(
     assert all(reply.status_code == 200 for reply in await work)
     # Generous, so a busy computer does not fail the test. Blocking takes far longer.
     assert slowest < 0.5
+
+
+async def test_only_the_owner_gets_the_encrypted_folder(new_person: NewPerson) -> None:
+    owner, receiver = await new_person("user"), await new_person("user")
+    folder = encode(os.urandom(256 + 29))
+    upload = await start_upload(owner)
+    assert (await send_chunk(owner, upload)).status_code == 200
+    path = f"/api/uploads/{upload.upload_id}/finish"
+    for size, status in ((256, 400), (29, 400), (4352 + 29, 422)):
+        body = upload.finish_body(encryptedFolder=encode(os.urandom(size)))
+        assert (await owner.client.post(path, json=body)).status_code == status
+    body = upload.finish_body(encryptedFolder=folder)
+    assert (await owner.client.post(path, json=body)).status_code == 204
+    assert (await share(owner, upload, receiver)).status_code == 204
+    without = await upload_file(owner)
+    folders = {
+        entry["id"]: entry["encryptedFolder"]
+        for entry in (await owner.client.get("/api/files")).json()
+    }
+    assert folders == {str(upload.file_id): folder, str(without.file_id): None}
+    [shared] = (await receiver.client.get("/api/files")).json()
+    assert shared["encryptedFolder"] is None

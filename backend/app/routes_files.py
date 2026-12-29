@@ -33,6 +33,10 @@ from app.storage import load_chunk, save_chunk
 
 router = APIRouter(prefix="/api")
 
+# Version, nonce and tag around the padded text.
+RECORD_BYTES = 1 + 12 + TAG_BYTES
+MAX_FOLDER_BYTES = 4096 + RECORD_BYTES
+
 ChunkNumber = Annotated[int, Path(ge=0, lt=MAX_FILE_BYTES // CHUNK_BYTES)]
 
 
@@ -163,6 +167,8 @@ class UploadFinish(Message):
     encrypted_details: Annotated[Binary, Field(max_length=MAX_DETAILS_BYTES)]
     file_hash: Hash
     wrapped_key: WrappedKey
+    # The folder of the file, encrypted for its owner. The server knows only that there is one.
+    encrypted_folder: Annotated[Binary, Field(max_length=MAX_FOLDER_BYTES)] | None = None
 
 
 @router.post("/uploads/{upload_id}/finish", status_code=204)
@@ -172,6 +178,10 @@ async def finish_upload(
     padded = len(body.encrypted_details) - TAG_BYTES
     if padded <= 0 or padded % DETAILS_BLOCK:
         raise ApiError(400, "wrong_details_size")
+    if body.encrypted_folder is not None:
+        padded = len(body.encrypted_folder) - RECORD_BYTES
+        if padded <= 0 or padded % DETAILS_BLOCK:
+            raise ApiError(400, "wrong_folder_size")
     async with services.engine.begin() as connection:
         upload = await _open_upload(connection, upload_id, sender, "FOR UPDATE OF f")
         if await connection.scalar(
@@ -191,10 +201,16 @@ async def finish_upload(
             raise ApiError(422, "wrong_file_hash")
         await connection.execute(
             text("""
-                UPDATE files SET state = 'ready', encrypted_details = :details, file_hash = :hash
+                UPDATE files SET state = 'ready', encrypted_details = :details, file_hash = :hash,
+                    encrypted_folder = :folder
                 WHERE id = :id
             """),
-            {"id": upload.file_id, "details": body.encrypted_details, "hash": body.file_hash},
+            {
+                "id": upload.file_id,
+                "details": body.encrypted_details,
+                "hash": body.file_hash,
+                "folder": body.encrypted_folder,
+            },
         )
         await connection.execute(
             text("UPDATE uploads SET finished_at = now() WHERE id = :id"), {"id": upload_id}
@@ -263,6 +279,8 @@ class FileEntry(Message):
     missing_pieces: list[list[str]]
     # The other people with access. Only the owner sees them.
     shared_with: list[str]
+    # Only the owner gets this.
+    encrypted_folder: Binary | None
 
 
 @router.get("/files")
@@ -282,7 +300,8 @@ async def list_files(user: FileUser, services: ServicesDep) -> list[FileEntry]:
                         JOIN users r ON r.id = other.receiver_id
                         WHERE other.file_id = f.id AND f.owner_id = :user AND r.id <> :user
                         ORDER BY r.username
-                    ) AS shared_with
+                    ) AS shared_with,
+                    CASE WHEN f.owner_id = :user THEN f.encrypted_folder END AS encrypted_folder
                 FROM file_keys k
                 JOIN files f ON f.id = k.file_id
                 JOIN users u ON u.id = k.sender_id

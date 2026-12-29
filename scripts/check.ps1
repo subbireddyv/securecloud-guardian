@@ -71,9 +71,6 @@ try {
     Invoke-BrowserTest "browser: node1 and node2 are needed after the repair" "repaired"
     Invoke-Setup { Invoke-Compose up -d --wait @app }
 
-    Invoke-BrowserTest "browser: ten uploads and downloads at once" "load"
-    Invoke-BrowserTest "browser: 400 MiB file" "large"
-
     # Not directly after the full flow, which uses up the login limit of that minute.
     Invoke-BrowserTest "browser: some days of activity" "history"
     Invoke-Setup { cmd /c "$compose exec -T db psql -q -U postgres guardian -v names=wanda,walter,wilma,winnie < tests\move_activity.sql" }
@@ -87,6 +84,10 @@ try {
     Invoke-Setup { Invoke-Compose exec -T db psql -q -U postgres guardian -c '"UPDATE activity_service SET checked_at = now() - interval ''6 minutes''"' }
     Invoke-BrowserTest "browser: activity service stopped" "activity-down"
     Invoke-Setup { Invoke-Compose up -d --wait @app }
+
+    # After the warnings, because so many downloads rightly cause one more.
+    Invoke-BrowserTest "browser: ten uploads and downloads at once" "load"
+    Invoke-BrowserTest "browser: 400 MiB file" "large"
 
     Write-Host "`n== memory" -ForegroundColor Cyan
     $memory = foreach ($service in $app) {

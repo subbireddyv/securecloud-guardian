@@ -1,9 +1,21 @@
 # A second copy of the app for tests. scripts/check.ps1 starts it as the project "scg-test",
-# with its own volumes, and removes it at the end.
+# with its own volumes, and removes it at the end. The images have their own names, so a test
+# never replaces the images of the real app.
 services:
   web:
+    image: scg-test/web
     ports: !reset []
+  auth: { image: scg-test/auth-service }
+  init: { image: scg-test/auth-service }
+  migrate: { image: scg-test/backend }
+  activity: { image: scg-test/activity }
+  node1: { image: scg-test/storage-node }
+  node2: { image: scg-test/storage-node }
+  node3: { image: scg-test/storage-node }
+  node4: { image: scg-test/storage-node }
+  node5: { image: scg-test/storage-node }
   backend:
+    image: scg-test/backend
     environment:
       # High enough for the tests to log in often, low enough to test the limit itself.
       GUARDIAN_LOGIN_LIMIT: 120/minute

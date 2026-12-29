@@ -346,3 +346,30 @@ legend {
   padding: 0.375rem 0;
   font-size: 0.875rem;
 }
+
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.field-problem {
+  font-size: 0.875rem;
+  color: var(--warning);
+}
+
+.field [aria-invalid] {
+  border-color: var(--warning);
+}
+
+.plain-list {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.125rem;
+  list-style: disc;
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+}

@@ -1,10 +1,14 @@
 export {
+  changeContact,
   changePassword,
+  deleteAccount,
   isSignUpOpen,
   logIn,
   recover,
   signUp,
+  type NewAccount,
   type NewRecoveryCode,
+  type Recovery,
 } from "./account";
 export type { ActivityWarning, AppSettings, AuditEntry, InviteSummary, Overview, UserSummary } from "./admin";
 export { ApiError } from "./http";

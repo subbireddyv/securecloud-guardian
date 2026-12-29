@@ -9,7 +9,7 @@ import { UsersPage } from "./pages/UsersPage";
 import { WarningsPage } from "./pages/WarningsPage";
 
 /** The pages of an admin. An admin has no file pages, and the server refuses file requests. */
-export function AdminArea({ session, path, health, checkedAt, onError }: AreaProps) {
+export function AdminArea({ session, path, health, checkedAt, onDeleted, onError }: AreaProps) {
   const props = { session, onError };
   if (path === "/admin") return <OverviewPage {...props} health={health} />;
   if (path === "/admin/users") return <UsersPage {...props} />;
@@ -18,6 +18,6 @@ export function AdminArea({ session, path, health, checkedAt, onError }: AreaPro
   if (path === "/admin/audit") return <AuditPage {...props} />;
   if (path === "/admin/settings") return <SettingsPage {...props} />;
   if (path === "/nodes") return <NodesPage health={health} checkedAt={checkedAt} />;
-  if (path === "/account") return <AccountPage {...props} />;
+  if (path === "/account") return <AccountPage {...props} onDeleted={onDeleted} />;
   return null;
 }

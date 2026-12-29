@@ -4,9 +4,9 @@ import { logIn, type Session } from "../api";
 import { AuthCard } from "../components/AuthCard";
 import { CheckIcon } from "../components/icons";
 import { Link } from "../components/Link";
+import { LoginNameField } from "../components/LoginNameField";
 import { PasswordField } from "../components/PasswordField";
 import { Problem } from "../components/Problem";
-import { UsernameField } from "../components/UsernameField";
 import { describeError } from "../messages";
 
 export interface Notice {
@@ -21,7 +21,7 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ notice, onLogin }: LoginPageProps) {
-  const [username, setUsername] = useState("");
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -42,7 +42,7 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
     setTried(true);
     setProblem(undefined);
     try {
-      const session = await logIn(username, password);
+      const session = await logIn(name, password);
       if (mounted.current) onLogin(session);
       else await session.logOut();
     } catch (error) {
@@ -65,7 +65,7 @@ export function LoginPage({ notice, onLogin }: LoginPageProps) {
       </p>
       <p className="quiet">Your keys are unlocked in this browser and stay in its memory.</p>
       <form onSubmit={(event) => void submit(event)}>
-        <UsernameField value={username} onChange={setUsername} />
+        <LoginNameField value={name} onChange={setName} />
         <PasswordField
           label="Password"
           value={password}

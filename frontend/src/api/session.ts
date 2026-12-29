@@ -7,7 +7,7 @@ import { exportPublicKey, fingerprint, importPublicKey } from "../crypto/keyPair
 import { deriveAesKey } from "../crypto/keys";
 import { AdminApi } from "./admin";
 import { fromBase64Url, toBase64Url } from "./encoding";
-import { ApiError, getBytes, getJson, postJson, putBytes, remove } from "./http";
+import { ApiError, getBytes, getJson, postJson, putBytes, putJson, remove } from "./http";
 import { KnownKeys, type PersonKey } from "./knownKeys";
 
 export type Role = "admin" | "user";
@@ -51,6 +51,11 @@ export interface Share {
 
 export interface Account {
   userId: string;
+  /** The next four are null until the owner of an older account adds them. */
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
   createdAt: string;
   usedBytes: number;
   limitBytes: number;
@@ -133,6 +138,10 @@ export class Session {
 
   account(): Promise<Account> {
     return getJson("/account", this.closed);
+  }
+
+  changeName(firstName: string, lastName: string): Promise<void> {
+    return putJson("/account/name", { firstName, lastName }, this.closed);
   }
 
   /** This user's own key, for the page where they read their fingerprint to somebody. */

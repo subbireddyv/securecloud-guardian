@@ -1,11 +1,14 @@
 import { useId, useState, type ReactNode, type Ref } from "react";
 
+import { FieldProblem } from "./FieldProblem";
+
 interface PasswordFieldProps {
   label: string;
   value: string;
   autoComplete: "current-password" | "new-password";
   inputRef?: Ref<HTMLInputElement>;
   describedBy?: string;
+  problem?: string | undefined;
   onChange: (value: string) => void;
   children?: ReactNode;
 }
@@ -17,11 +20,14 @@ export function PasswordField({
   autoComplete,
   inputRef,
   describedBy,
+  problem,
   onChange,
   children,
 }: PasswordFieldProps) {
   const [shown, setShown] = useState(false);
   const id = useId();
+  const problemId = `${id}-problem`;
+  const descriptions = [problem && problemId, describedBy].filter(Boolean).join(" ");
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -34,7 +40,8 @@ export function PasswordField({
           autoCapitalize="none"
           spellCheck="false"
           required
-          aria-describedby={describedBy}
+          aria-describedby={descriptions || undefined}
+          aria-invalid={problem ? true : undefined}
           value={value}
           onChange={(event) => {
             onChange(event.target.value);
@@ -50,6 +57,7 @@ export function PasswordField({
           <span className="visually-hidden"> {label.toLowerCase()}</span>
         </button>
       </div>
+      <FieldProblem id={problemId} text={problem} />
       {children}
     </div>
   );

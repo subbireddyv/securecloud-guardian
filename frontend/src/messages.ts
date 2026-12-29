@@ -2,7 +2,7 @@ import { ApiError } from "./api";
 import { IntegrityError, KeyChangedError, RecoveryCodeError, UnreadableError } from "./crypto/errors";
 
 const MESSAGES: Record<string, string> = {
-  login_failed: "Wrong username or password.",
+  login_failed: "Wrong user name or password.",
   login_required: "Your login has ended. Log in again to continue.",
   too_many_requests: "Too many requests. Wait one minute, then try again.",
   storage_limit_reached:
@@ -10,12 +10,16 @@ const MESSAGES: Record<string, string> = {
   system_full: "The whole system has no space left. Ask an admin, or try again later.",
   invite_needed: "Sign-up is by invite only. Ask an admin for an invite code.",
   invite_not_valid: "This invite code is wrong, used or too old. Ask an admin for a new one.",
-  username_taken: "This username is taken. Choose another one.",
+  username_taken: "This user ID is taken. Choose another one.",
+  email_taken: "Another account already uses this email address.",
+  phone_taken: "Another account already uses this phone number.",
+  contact_needed: "An account needs an email address and a phone number.",
+  last_admin: "You are the last admin. Give another person admin access first.",
   sign_up_expired: "This sign-up took too long. Send the form again.",
   too_many_new_accounts:
     "Too many new accounts were made in the last hour. Try again later, or ask an admin for an invite code.",
   activation_failed: "This account waited too long and was removed. Sign up again.",
-  recovery_failed: "The username or recovery code is wrong, or it took too long. Start again.",
+  recovery_failed: "The user ID or recovery code is wrong, or it took too long. Start again.",
   password_wrong: "The current password is wrong.",
   already_shared: "This person already has access.",
   receiver_not_found: "This person can no longer receive files.",

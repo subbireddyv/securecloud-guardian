@@ -8,12 +8,20 @@ interface NewPasswordFieldProps {
   label: string;
   value: string;
   username: string;
-  inputRef: Ref<HTMLInputElement>;
+  inputRef?: Ref<HTMLInputElement>;
+  problem?: string | undefined;
   onChange: (value: string) => void;
 }
 
 /** Every form that creates a password uses this. The rules are checked while typing. */
-export function NewPasswordField({ label, value, username, inputRef, onChange }: NewPasswordFieldProps) {
+export function NewPasswordField({
+  label,
+  value,
+  username,
+  inputRef,
+  problem,
+  onChange,
+}: NewPasswordFieldProps) {
   const rulesId = useId();
   const met = PASSWORD_RULES.filter(({ isMet }) => isMet(value, username));
   return (
@@ -21,7 +29,8 @@ export function NewPasswordField({ label, value, username, inputRef, onChange }:
       label={label}
       value={value}
       autoComplete="new-password"
-      inputRef={inputRef}
+      {...(inputRef && { inputRef })}
+      problem={problem}
       describedBy={rulesId}
       onChange={onChange}
     >

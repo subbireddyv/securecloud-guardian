@@ -8,6 +8,7 @@ import { formatSize } from "../src/format";
 import { describeError } from "../src/messages";
 import { fileSafety, nameList, NODES } from "../src/nodes";
 import { isGoodPassword, PASSWORD_RULES } from "../src/passwordRule";
+import { cleanEmail, cleanPersonName, cleanPhone, cleanUsername } from "../src/personalDetails";
 
 const without = (...down: string[]) => NODES.filter((node) => !down.includes(node));
 
@@ -90,7 +91,7 @@ test.each([
 });
 
 test.each([
-  [new ApiError(401, "login_failed"), /^Wrong username or password\.$/],
+  [new ApiError(401, "login_failed"), /^Wrong user name or password\.$/],
   [new ApiError(413, "storage_limit_reached"), /no space left/],
   [new ApiError(429, "too_many_requests"), /Too many requests/],
   [new ApiError(503, "not_enough_nodes"), /Not enough storage nodes/],
@@ -160,5 +161,28 @@ test("the text about the test results is still true", () => {
     expect(attacks["odd hours"].recall).toBeLessThan(0.1);
     expect(attacks["slow copying"].recall).toBeLessThan(0.5);
     expect(attacks["slow password guessing"].recall).toBeLessThan(0.5);
+  }
+});
+
+test("personal details are cleaned like in the backend", () => {
+  expect(cleanUsername("  Maya.B-1_x ")).toBe("maya.b-1_x");
+  expect(cleanEmail(" Maya@Example.com ")).toBe("maya@example.com");
+  expect(cleanPhone("+1 (202) 555-0123")).toBe("+12025550123");
+  expect(cleanPersonName("  Anna   Maria ")).toBe("Anna Maria");
+  for (const name of ["O'Neil-Sørensen", "李", "José"]) expect(cleanPersonName(name)).toBe(name);
+});
+
+test("personal details that are not allowed", () => {
+  for (const text of ["ab", "a".repeat(33), "with space", "émile", ""]) {
+    expect(cleanUsername(text), text).toBeUndefined();
+  }
+  for (const text of ["", "maya", "maya@example", "ma ya@example.com", "a@b@example.com", `${"a".repeat(250)}@example.com`]) {
+    expect(cleanEmail(text), text).toBeUndefined();
+  }
+  for (const text of ["", "2025550123", "+0025550123", "+1 202 call me", "+1234567890123456"]) {
+    expect(cleanPhone(text), text).toBeUndefined();
+  }
+  for (const text of ["", " ", "123", "Ma\u202eya", "a\nb", "x".repeat(61)]) {
+    expect(cleanPersonName(text), text).toBeUndefined();
   }
 });

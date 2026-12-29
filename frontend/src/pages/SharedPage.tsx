@@ -83,7 +83,7 @@ export function SharedPage({ session, state, health, onError }: SharedPageProps)
         )}
         <p role="status" className={files && !found?.length ? "panel empty" : ""}>
           {files?.length === 0
-            ? "Nobody has shared a file with you yet. Tell people your exact username."
+            ? "Nobody has shared a file with you yet. Tell people your exact user ID."
             : found?.length === 0 && "No file has that name."}
         </p>
       </section>

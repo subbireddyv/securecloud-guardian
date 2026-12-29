@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
-import { recover, type NewRecoveryCode } from "../api";
+import { recover, type NewRecoveryCode, type Recovery } from "../api";
 import { AuthCard } from "../components/AuthCard";
 import { Link } from "../components/Link";
+import { LoginNameField } from "../components/LoginNameField";
 import { NewPasswordField, RULES_PROBLEM } from "../components/NewPasswordField";
 import { Problem } from "../components/Problem";
 import { RecoveryCodeSteps } from "../components/RecoveryCodeSteps";
-import { UsernameField } from "../components/UsernameField";
 import { describeError } from "../messages";
 import { isGoodPassword } from "../passwordRule";
 
-type SetPassword = (newPassword: string) => Promise<NewRecoveryCode>;
-
 export function RecoverPage({ onDone }: { onDone: () => void }) {
-  const [username, setUsername] = useState("");
+  const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [accepted, setAccepted] = useState<{ setPassword: SetPassword }>();
+  const [accepted, setAccepted] = useState<Recovery>();
   const [recovery, setRecovery] = useState<NewRecoveryCode>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -41,31 +39,31 @@ export function RecoverPage({ onDone }: { onDone: () => void }) {
   const sendCode = (event: SyntheticEvent) => {
     event.preventDefault();
     void attempt(async () => {
-      const setNewPassword = await recover(username.trim().toLowerCase(), code);
-      setAccepted({ setPassword: setNewPassword });
+      setAccepted(await recover(name, code));
       setCode("");
     });
   };
 
   const sendPassword = (event: SyntheticEvent) => {
     event.preventDefault();
-    if (!isGoodPassword(password, username)) {
+    if (!accepted) return;
+    if (!isGoodPassword(password, accepted.username)) {
       setProblem(RULES_PROBLEM);
       passwordInput.current?.focus();
       return;
     }
     void attempt(async () => {
-      const result = await accepted?.setPassword(password);
+      const result = await accepted.setPassword(password);
       setPassword("");
       setRecovery(result);
     });
   };
 
-  if (recovery) {
+  if (recovery && accepted) {
     return (
       <AuthCard busy={false}>
         <RecoveryCodeSteps
-          username={username.trim().toLowerCase()}
+          username={accepted.username}
           recovery={recovery}
           finishLabel="Save the new password"
           onDone={onDone}
@@ -86,7 +84,7 @@ export function RecoverPage({ onDone }: { onDone: () => void }) {
           <NewPasswordField
             label="New password"
             value={password}
-            username={username}
+            username={accepted.username}
             inputRef={passwordInput}
             onChange={setPassword}
           />
@@ -118,7 +116,7 @@ export function RecoverPage({ onDone }: { onDone: () => void }) {
         password.
       </p>
       <form onSubmit={sendCode}>
-        <UsernameField value={username} onChange={setUsername} />
+        <LoginNameField value={name} onChange={setName} />
         <div className="field">
           <label htmlFor="code">Recovery code</label>
           <textarea

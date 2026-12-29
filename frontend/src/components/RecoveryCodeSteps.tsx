@@ -12,7 +12,7 @@ function fileText(username: string, code: string): string {
   return [
     "SecureCloud Guardian recovery code",
     "",
-    `Username: ${username}`,
+    `User ID: ${username}`,
     `Recovery code: ${code}`,
     "",
     "It replaces a forgotten password. Anyone who has it can open your files.",

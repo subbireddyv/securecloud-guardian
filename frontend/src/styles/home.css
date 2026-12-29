@@ -297,7 +297,7 @@
 
 .login input,
 .login textarea,
-.form input:not([type="radio"]),
+.form input:not([type="radio"], [type="checkbox"]),
 .text-field,
 .search {
   width: 100%;

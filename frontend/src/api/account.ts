@@ -17,6 +17,21 @@ import { Session, type Role } from "./session";
 const KEY_STRETCHING = "memory-constrained";
 const GROUPS_TO_CHECK = 3;
 
+/** Each name that a person can log in with has a login record of its own. */
+type LoginKind = "username" | "email" | "phone";
+type ForEach<T> = Partial<Record<LoginKind, T>>;
+
+export interface NewAccount {
+  inviteToken?: string | undefined;
+  username: string;
+  firstName: string;
+  lastName: string;
+  /** Only an admin account can leave out the email address and the phone number. */
+  email?: string | undefined;
+  phone?: string | undefined;
+  password: string;
+}
+
 /** A new recovery code. Show it once, then ask for the groups with these numbers. */
 export interface NewRecoveryCode {
   code: string;
@@ -54,29 +69,9 @@ function askForGroups(code: string, afterwards: () => Promise<void>): NewRecover
   };
 }
 
-interface ProtectedShares {
-  code: string;
-  proof: Bytes;
-  body: { encryptedShare1: string; share2: string; recoveryProofHash: string };
-}
-
-async function protectMasterKey(
-  masterKey: Bytes,
-  exportKey: string,
-  userId: string,
-): Promise<ProtectedShares> {
-  const { share1, share2, share3 } = await splitMasterKey(masterKey);
-  const proof = await recoveryProof(share3);
-  const encryptedShare1 = await encryptRecord("share-1", fromBase64Url(exportKey), userId, share1);
-  return {
-    code: await encodeRecoveryCode(share3),
-    proof,
-    body: {
-      encryptedShare1: toBase64Url(encryptedShare1),
-      share2: toBase64Url(share2),
-      recoveryProofHash: toBase64Url(await sha256(proof)),
-    },
-  };
+interface NewLogin {
+  registrationRecord: string;
+  encryptedShare1: string;
 }
 
 interface NewPassword {
@@ -84,27 +79,81 @@ interface NewPassword {
   exportKey: string;
 }
 
-/** Runs OPAQUE registration. "ask" sends the request to the right route and returns the reply. */
-async function registerPassword<Reply extends { registrationResponse: string }>(
+/** Runs OPAQUE registration. "ask" sends the requests to the right route and returns the reply. */
+async function registerPassword<Reply extends { registrationResponses: ForEach<string> }>(
   password: string,
-  ask: (registrationRequest: string) => Promise<Reply>,
-): Promise<NewPassword & { reply: Reply }> {
+  kinds: LoginKind[],
+  ask: (registrationRequests: ForEach<string>) => Promise<Reply>,
+): Promise<{ passwords: ForEach<NewPassword>; reply: Reply }> {
   try {
-    const { clientRegistrationState, registrationRequest } = await passwordStep(
-      "startRegistration",
-      { password },
-    );
-    const reply = await ask(registrationRequest);
-    const { registrationRecord, exportKey } = await passwordStep("finishRegistration", {
-      clientRegistrationState,
-      registrationResponse: reply.registrationResponse,
-      password,
-      keyStretching: KEY_STRETCHING,
-    });
-    return { registrationRecord, exportKey, reply };
+    const states: ForEach<string> = {};
+    const requests: ForEach<string> = {};
+    for (const kind of kinds) {
+      const started = await passwordStep("startRegistration", { password });
+      states[kind] = started.clientRegistrationState;
+      requests[kind] = started.registrationRequest;
+    }
+    const reply = await ask(requests);
+    const passwords: ForEach<NewPassword> = {};
+    for (const kind of kinds) {
+      const { registrationRecord, exportKey } = await passwordStep("finishRegistration", {
+        clientRegistrationState: states[kind] ?? "",
+        registrationResponse: reply.registrationResponses[kind] ?? "",
+        password,
+        keyStretching: KEY_STRETCHING,
+      });
+      passwords[kind] = { registrationRecord, exportKey };
+    }
+    return { passwords, reply };
   } finally {
     endPasswordSteps();
   }
+}
+
+/** Encrypts the same share once for each login record, because each has its own key. */
+async function newLogins(
+  passwords: ForEach<NewPassword>,
+  userId: string,
+  share1: Bytes,
+): Promise<ForEach<NewLogin>> {
+  const logins: ForEach<NewLogin> = {};
+  for (const [kind, { registrationRecord, exportKey }] of Object.entries(passwords)) {
+    const encryptedShare1 = await encryptRecord("share-1", fromBase64Url(exportKey), userId, share1);
+    logins[kind as LoginKind] = {
+      registrationRecord,
+      encryptedShare1: toBase64Url(encryptedShare1),
+    };
+  }
+  return logins;
+}
+
+interface ProtectedShares {
+  code: string;
+  proof: Bytes;
+  body: { logins: ForEach<NewLogin>; share2: string; recoveryProofHash: string };
+}
+
+async function protectMasterKey(
+  masterKey: Bytes,
+  passwords: ForEach<NewPassword>,
+  userId: string,
+): Promise<ProtectedShares> {
+  const { share1, share2, share3 } = await splitMasterKey(masterKey);
+  const proof = await recoveryProof(share3);
+  return {
+    code: await encodeRecoveryCode(share3),
+    proof,
+    body: {
+      logins: await newLogins(passwords, userId, share1),
+      share2: toBase64Url(share2),
+      recoveryProofHash: toBase64Url(await sha256(proof)),
+    },
+  };
+}
+
+/** The names that have a value. */
+function kindsOf(names: { [kind in LoginKind]?: string | null | undefined }): LoginKind[] {
+  return (["username", "email", "phone"] as const).filter((kind) => names[kind]);
 }
 
 export async function isSignUpOpen(): Promise<boolean> {
@@ -112,30 +161,26 @@ export async function isSignUpOpen(): Promise<boolean> {
 }
 
 /** Without an invite, this works only while sign-up is open. */
-export async function signUp(
-  inviteToken: string | undefined,
-  username: string,
-  password: string,
-): Promise<NewRecoveryCode> {
-  const { registrationRecord, exportKey, reply } = await registerPassword(
+export async function signUp({ password, ...details }: NewAccount): Promise<NewRecoveryCode> {
+  const { passwords, reply } = await registerPassword(
     password,
-    (registrationRequest) =>
+    kindsOf(details),
+    (registrationRequests) =>
       postJson<{
         signUpToken: string;
         userId: string;
         username: string;
-        registrationResponse: string;
-      }>("/signup/start", { ...(inviteToken && { inviteToken }), username, registrationRequest }),
+        registrationResponses: ForEach<string>;
+      }>("/signup/start", { ...details, registrationRequests }),
   );
 
   const { userId } = reply;
   const masterKey = createMasterKey();
   const { keyPair, privateKeyBytes } = await createKeyPair();
   const encryptedPrivateKey = await encryptRecord("private-key", masterKey, userId, privateKeyBytes);
-  const { code, proof, body } = await protectMasterKey(masterKey, exportKey, userId);
+  const { code, proof, body } = await protectMasterKey(masterKey, passwords, userId);
   await postJson("/signup/finish", {
     signUpToken: reply.signUpToken,
-    registrationRecord,
     publicKey: toBase64Url(await exportPublicKey(keyPair.publicKey)),
     encryptedPrivateKey: toBase64Url(encryptedPrivateKey),
     ...body,
@@ -149,12 +194,12 @@ export async function signUp(
 }
 
 /** Proves the password without sending it. The server still has to check the last message. */
-async function provePassword(username: string, password: string) {
+async function provePassword(loginName: string, password: string) {
   try {
     const { clientLoginState, startLoginRequest } = await passwordStep("startLogin", { password });
     const { loginId, loginResponse } = await postJson<{ loginId: string; loginResponse: string }>(
       "/login/start",
-      { username, loginRequest: startLoginRequest },
+      { loginName, loginRequest: startLoginRequest },
     );
     const result = await passwordStep("finishLogin", {
       clientLoginState,
@@ -174,8 +219,9 @@ async function provePassword(username: string, password: string) {
   }
 }
 
-export async function logIn(username: string, password: string): Promise<Session> {
-  const { loginId, loginFinish, exportKey } = await provePassword(username, password);
+/** The name can be a user ID, an email address or a phone number. */
+export async function logIn(loginName: string, password: string): Promise<Session> {
+  const { loginId, loginFinish, exportKey } = await provePassword(loginName, password);
   const account = await postJson<{
     userId: string;
     username: string;
@@ -204,65 +250,105 @@ export async function logIn(username: string, password: string): Promise<Session
   });
 }
 
-/** The recovery code stays the same. All other sessions of this user end. */
-export async function changePassword(
+interface ChangeStarted {
+  changeToken: string;
+  registrationResponses: ForEach<string>;
+  encryptedShare1: string;
+}
+
+/** Makes new login records for the given names, with the current or a new password. */
+async function replaceLogins(
   { userId, username }: Session,
   currentPassword: string,
   newPassword: string,
+  kinds: LoginKind[],
+  path: string,
+  details: object = {},
 ): Promise<void> {
-  const proof = await provePassword(username, currentPassword);
-  const { registrationRecord, exportKey, reply } = await registerPassword(
-    newPassword,
-    (registrationRequest) =>
-      postJson<{ changeToken: string; registrationResponse: string; encryptedShare1: string }>(
-        "/password/start",
-        { loginId: proof.loginId, loginFinish: proof.loginFinish, registrationRequest },
-      ),
+  const { loginId, loginFinish, exportKey } = await provePassword(username, currentPassword);
+  const { passwords, reply } = await registerPassword(newPassword, kinds, (registrationRequests) =>
+    postJson<ChangeStarted>(`${path}/start`, {
+      loginId,
+      loginFinish,
+      ...details,
+      registrationRequests,
+    }),
   );
   const share1 = await decryptRecord(
     "share-1",
-    fromBase64Url(proof.exportKey),
+    fromBase64Url(exportKey),
     userId,
     fromBase64Url(reply.encryptedShare1),
   );
-  const encryptedShare1 = await encryptRecord("share-1", fromBase64Url(exportKey), userId, share1);
-  await postJson("/password/finish", {
+  await postJson(`${path}/finish`, {
     changeToken: reply.changeToken,
-    registrationRecord,
-    encryptedShare1: toBase64Url(encryptedShare1),
+    logins: await newLogins(passwords, userId, share1),
   });
 }
 
-/** Checks the code, and returns a function that sets the new password. */
+/** The recovery code stays the same. All other sessions of this user end. */
+export async function changePassword(
+  session: Session,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const { email, phone } = await session.account();
+  const kinds = kindsOf({ username: session.username, email, phone });
+  await replaceLogins(session, currentPassword, newPassword, kinds, "/password");
+}
+
+/** Changes the email address, the phone number or both. */
+export async function changeContact(
+  session: Session,
+  password: string,
+  contact: { email?: string; phone?: string },
+): Promise<void> {
+  const path = "/account/contact";
+  await replaceLogins(session, password, password, kindsOf(contact), path, contact);
+}
+
+/** Deletes everything of this user. Nobody can undo it. */
+export async function deleteAccount(session: Session, password: string): Promise<void> {
+  const { loginId, loginFinish } = await provePassword(session.username, password);
+  await postJson("/account/delete", { loginId, loginFinish });
+  session.close();
+}
+
+export interface Recovery {
+  username: string;
+  setPassword: (newPassword: string) => Promise<NewRecoveryCode>;
+}
+
+/** Checks the code. The returned function sets the new password. */
 export async function recover(
-  username: string,
+  loginName: string,
   recoveryCode: string,
-): Promise<(newPassword: string) => Promise<NewRecoveryCode>> {
+): Promise<Recovery> {
   const share3 = await decodeRecoveryCode(recoveryCode);
-  const { recoveryToken, userId, encryptedPrivateKey, share2 } = await postJson<{
+  const reply = await postJson<{
     recoveryToken: string;
     userId: string;
     encryptedPrivateKey: string;
     share2: string;
-  }>("/recovery/start", { username, recoveryProof: toBase64Url(await recoveryProof(share3)) });
+    username: string;
+    loginKinds: LoginKind[];
+  }>("/recovery/start", { loginName, recoveryProof: toBase64Url(await recoveryProof(share3)) });
+  const { recoveryToken, userId, encryptedPrivateKey, share2, username, loginKinds } = reply;
   const { masterKey } = await unlockAccount(
     [fromBase64Url(share2), share3],
     userId,
     fromBase64Url(encryptedPrivateKey),
   );
 
-  return async (newPassword) => {
-    const { registrationRecord, exportKey } = await registerPassword(
-      newPassword,
-      (registrationRequest) =>
-        postJson<{ registrationResponse: string }>("/recovery/password", {
-          recoveryToken,
-          registrationRequest,
-        }),
+  const setPassword = async (newPassword: string) => {
+    const { passwords } = await registerPassword(newPassword, loginKinds, (registrationRequests) =>
+      postJson<{ registrationResponses: ForEach<string> }>("/recovery/password", {
+        recoveryToken,
+        registrationRequests,
+      }),
     );
-    const { code, body } = await protectMasterKey(masterKey, exportKey, userId);
-    return askForGroups(code, () =>
-      postJson("/recovery/finish", { recoveryToken, registrationRecord, ...body }),
-    );
+    const { code, body } = await protectMasterKey(masterKey, passwords, userId);
+    return askForGroups(code, () => postJson("/recovery/finish", { recoveryToken, ...body }));
   };
+  return { username, setPassword };
 }

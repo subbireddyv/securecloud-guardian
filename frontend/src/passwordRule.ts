@@ -62,7 +62,7 @@ export const PASSWORD_RULES: Rule[] = [
   },
   {
     id: "username",
-    text: "Does not contain your username",
+    text: "Does not contain your user ID",
     isMet: (password, username) => {
       const name = username.trim().toLowerCase();
       return password !== "" && (name === "" || !password.toLowerCase().includes(name));

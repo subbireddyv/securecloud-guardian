@@ -2,27 +2,73 @@ import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 import { ApiError, isSignUpOpen, signUp, type NewRecoveryCode } from "../api";
 import { AuthCard } from "../components/AuthCard";
+import { MARKED_FIELDS } from "../components/FieldProblem";
 import { Link } from "../components/Link";
 import { NewPasswordField, RULES_PROBLEM } from "../components/NewPasswordField";
+import { PasswordField } from "../components/PasswordField";
 import { Problem } from "../components/Problem";
 import { RecoveryCodeSteps } from "../components/RecoveryCodeSteps";
-import { UsernameField } from "../components/UsernameField";
+import { TextField } from "../components/TextField";
 import { describeError } from "../messages";
 import { isGoodPassword } from "../passwordRule";
+import {
+  cleanEmail,
+  cleanPersonName,
+  cleanPhone,
+  cleanUsername,
+  PROBLEMS,
+} from "../personalDetails";
 
-const USERNAME = /^[a-z0-9._-]{3,32}$/;
 const INVITE = /^[A-Za-z0-9_-]{43}$/;
+
+const EMPTY = {
+  invite: "",
+  firstName: "",
+  lastName: "",
+  phone: "",
+  email: "",
+  username: "",
+  password: "",
+  repeated: "",
+};
+
+type Values = typeof EMPTY;
+type Problems = Partial<Record<keyof Values, string>>;
+
+/** A refusal of the server that belongs to one field. */
+const FIELD_OF_CODE: Record<string, keyof Values> = {
+  username_taken: "username",
+  email_taken: "email",
+  phone_taken: "phone",
+  invite_not_valid: "invite",
+};
+
+function findProblems(values: Values, withInvite: boolean): Problems {
+  const { invite, firstName, lastName, phone, email, username, password, repeated } = values;
+  // Only an admin can leave these out. The server knows if the invite is for an admin.
+  const mayBeEmpty = (text: string) => withInvite && text.trim() === "";
+  return {
+    ...(withInvite && !INVITE.test(invite.trim()) && { invite: "This is not a complete invite code." }),
+    ...(!cleanPersonName(firstName) && { firstName: PROBLEMS.firstName }),
+    ...(!cleanPersonName(lastName) && { lastName: PROBLEMS.lastName }),
+    ...(!cleanPhone(phone) && !mayBeEmpty(phone) && { phone: PROBLEMS.phone }),
+    ...(!cleanEmail(email) && !mayBeEmpty(email) && { email: PROBLEMS.email }),
+    ...(!cleanUsername(username) && { username: PROBLEMS.username }),
+    ...(!isGoodPassword(password, username) && { password: RULES_PROBLEM }),
+    ...(repeated !== password && { repeated: PROBLEMS.repeated }),
+  };
+}
 
 export function SignUpPage({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState<boolean>();
   const [hasInvite, setHasInvite] = useState(false);
-  const [invite, setInvite] = useState("");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [values, setValues] = useState(EMPTY);
+  const [problems, setProblems] = useState<Problems>({});
   const [problem, setProblem] = useState<string>();
+  const [busy, setBusy] = useState(false);
   const [recovery, setRecovery] = useState<NewRecoveryCode>();
-  const passwordInput = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const withInvite = hasInvite || open === false;
 
   useEffect(() => {
     isSignUpOpen().then(setOpen, (error: unknown) => {
@@ -30,32 +76,48 @@ export function SignUpPage({ onDone }: { onDone: () => void }) {
     });
   }, []);
 
-  const name = username.trim().toLowerCase();
-  const withInvite = hasInvite || open === false;
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
+  }, [problems]);
 
-  const findProblem = () => {
-    if (withInvite && !INVITE.test(invite.trim())) return "This is not a complete invite code.";
-    if (!USERNAME.test(name)) return "This username is not allowed. See the note under the field.";
-    if (!isGoodPassword(password, username)) {
-      passwordInput.current?.focus();
-      return RULES_PROBLEM;
-    }
-    return undefined;
+  const field = (name: keyof Values) => ({
+    value: values[name],
+    problem: problems[name],
+    onChange: (value: string) => {
+      setValues((all) => ({ ...all, [name]: value }));
+    },
+  });
+
+  const showError = (error: unknown) => {
+    // An admin may have closed the sign-up while this page was open.
+    if (error instanceof ApiError && error.code === "invite_needed") setOpen(false);
+    const name = error instanceof ApiError ? FIELD_OF_CODE[error.code] : undefined;
+    if (name) setProblems({ [name]: describeError(error) });
+    setProblem(name ? MARKED_FIELDS : describeError(error));
   };
 
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
-    const found = findProblem();
-    setProblem(found);
-    if (found) return;
+    const found = findProblems(values, withInvite);
+    setProblems(found);
+    const isWrong = Object.keys(found).length > 0;
+    setProblem(isWrong ? MARKED_FIELDS : undefined);
+    if (isWrong) return;
     setBusy(true);
     try {
-      setRecovery(await signUp(withInvite ? invite.trim() : undefined, name, password));
-      setPassword("");
+      const created = await signUp({
+        inviteToken: withInvite ? values.invite.trim() : undefined,
+        username: cleanUsername(values.username) ?? "",
+        firstName: cleanPersonName(values.firstName) ?? "",
+        lastName: cleanPersonName(values.lastName) ?? "",
+        email: cleanEmail(values.email),
+        phone: cleanPhone(values.phone),
+        password: values.password,
+      });
+      setRecovery(created);
+      setValues((all) => ({ ...all, password: "", repeated: "" }));
     } catch (error) {
-      // An admin may have closed the sign-up while this page was open.
-      if (error instanceof ApiError && error.code === "invite_needed") setOpen(false);
-      setProblem(describeError(error));
+      showError(error);
     }
     setBusy(false);
   };
@@ -64,7 +126,7 @@ export function SignUpPage({ onDone }: { onDone: () => void }) {
     return (
       <AuthCard busy={false}>
         <RecoveryCodeSteps
-          username={name}
+          username={cleanUsername(values.username) ?? ""}
           recovery={recovery}
           finishLabel="Create the account"
           onDone={onDone}
@@ -80,36 +142,53 @@ export function SignUpPage({ onDone }: { onDone: () => void }) {
           ? "Sign-up is by invite only. An admin can give you a code."
           : "Your browser makes your keys. The server never sees your password."}
       </p>
-      <form onSubmit={(event) => void submit(event)}>
+      <form ref={form} noValidate onSubmit={(event) => void submit(event)}>
         {withInvite && (
-          <div className="field">
-            <label htmlFor="invite">Invite code</label>
-            <input
-              id="invite"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck="false"
-              required
-              value={invite}
-              onChange={(event) => {
-                setInvite(event.target.value);
-              }}
-            />
-          </div>
+          <TextField
+            {...field("invite")}
+            label="Invite code"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck="false"
+          />
         )}
-        <UsernameField value={username} describedBy="username-note" onChange={setUsername}>
-          <p id="username-note" className="quiet field-note">
-            3 to 32 characters: letters a to z, numbers, dot, dash and underscore. It cannot be
-            changed later. Others can find you by it.
-          </p>
-        </UsernameField>
-        <NewPasswordField
-          label="Password"
-          value={password}
-          username={username}
-          inputRef={passwordInput}
-          onChange={setPassword}
+        <div className="field-pair">
+          <TextField {...field("firstName")} label="First name" autoComplete="given-name" />
+          <TextField {...field("lastName")} label="Last name" autoComplete="family-name" />
+        </div>
+        <TextField
+          {...field("phone")}
+          label="Phone number"
+          type="tel"
+          autoComplete="tel"
+          required={!withInvite}
+          note="With + and the country code."
         />
+        <TextField
+          {...field("email")}
+          label="Email"
+          // Not the type "email", which would change some addresses before they are checked.
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck="false"
+          required={!withInvite}
+        />
+        <p className="quiet field-note">
+          You can also log in with your phone number or email. The app sends no messages, so it does
+          not check that they are yours. You and an admin can see them, other users cannot.
+          {withInvite && " For an admin account, both can stay empty."}
+        </p>
+        <TextField
+          {...field("username")}
+          label="User ID"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck="false"
+          note="3 to 32 characters: letters a to z, numbers, dot, dash and underscore. It cannot be changed later. Others can find you by it."
+        />
+        <NewPasswordField {...field("password")} label="Password" username={values.username} />
+        <PasswordField {...field("repeated")} label="Re-enter password" autoComplete="new-password" />
         <Problem text={problem} />
         <button type="submit" className="button" disabled={busy || open === undefined}>
           {busy ? "Making your keys..." : "Continue"}

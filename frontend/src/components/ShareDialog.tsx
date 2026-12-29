@@ -55,7 +55,7 @@ export function ShareDialog({ session, file, onError, onChanged, onClose }: Shar
     setPerson(undefined);
     void attempt(async () => {
       if (username === session.username) {
-        setProblem("This is your own username.");
+        setProblem("This is your own user ID.");
         return;
       }
       try {
@@ -66,7 +66,7 @@ export function ShareDialog({ session, file, onError, onChanged, onClose }: Shar
       } catch (error) {
         const unknown = error instanceof ApiError && [404, 422].includes(error.status);
         if (!unknown) throw error;
-        setProblem("Nobody has exactly this username. Check the spelling.");
+        setProblem("Nobody has exactly this user ID. Check the spelling.");
       }
     });
   };
@@ -133,7 +133,7 @@ export function ShareDialog({ session, file, onError, onChanged, onClose }: Shar
 
       <h3>Add a person</h3>
       <form className="find-person" onSubmit={find}>
-        <label htmlFor="find-person">Exact username</label>
+        <label htmlFor="find-person">Exact user ID</label>
         <div className="button-row">
           <input
             ref={nameField}

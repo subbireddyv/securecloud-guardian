@@ -92,7 +92,13 @@ export function App() {
 
   useNewPage(isHome ? "Home" : (page?.title ?? PUBLIC_TITLES[path] ?? "Log in"));
 
-  const area = { path: page?.path, health, checkedAt, onError };
+  const onDeleted = () => {
+    endSession("Your account is deleted.", true);
+    goTo("/login");
+    announceSessionChange();
+  };
+
+  const area = { path: page?.path, health, checkedAt, onDeleted, onError };
   const themeProps = { theme, onThemeChange };
   const publicPage = () => {
     if (path === "/signup") {

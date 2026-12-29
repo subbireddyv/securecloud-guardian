@@ -7,6 +7,7 @@ import { FileName } from "../components/FileName";
 import { FileTable } from "../components/FileTable";
 import { UploadIcon } from "../components/icons";
 import { LargeFileDialog } from "../components/LargeFileDialog";
+import { Link } from "../components/Link";
 import { LoadProblem, NodeWarning } from "../components/PageProblems";
 import { SearchField } from "../components/SearchField";
 import { ShareDialog } from "../components/ShareDialog";
@@ -88,6 +89,13 @@ export function FilesPage({ session, state, uploads, health, onError }: FilesPag
         </div>
       </div>
       <NodeWarning health={health} files={files ?? []} />
+      {state.account && !(state.account.firstName && state.account.email && state.account.phone) && (
+        <p className="panel">
+          Your account has no name, email or phone number yet.{" "}
+          <Link href="/account">Add them on the Account page</Link>. Then you can also log in with
+          your email or phone.
+        </p>
+      )}
       <Stats files={files} account={state.account} health={health} />
       <div className="upload-area">
         <DropZone blocked={blocked} onFiles={askBeforeUpload} />

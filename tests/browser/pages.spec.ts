@@ -536,7 +536,8 @@ test("two nodes down: files open, uploads wait @two-down", async ({ page }) => {
   await expect(health).toContainText("Your files are safe.");
   await expect(health).toContainText("No spare piece is left");
   await expect(health).toContainText("Uploads wait until 4 nodes are up.");
-  await expect(page.getByRole("button", { name: "Upload" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Uploads are paused" })).toBeDisabled();
   await expect(row(page, FIRST)).toContainText("3 of 5Opens, but no spare piece");
   const waiting = page.waitForEvent("download");
   await row(page, FIRST).getByRole("button", { name: "Download" }).click();

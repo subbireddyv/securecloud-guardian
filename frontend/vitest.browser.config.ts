@@ -1,10 +1,8 @@
-import { fileURLToPath } from "node:url";
-
 import { playwright } from "@vitest/browser-playwright";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
-const masterKey = fileURLToPath(new URL("demo/replace/masterKey.ts", import.meta.url));
+const masterKey = new URL("demo/replace/masterKey.ts", import.meta.url).pathname;
 
 /** The server of the demo gets the master key from here, as in vite.demo.config.ts. */
 const demoMasterKey: Plugin = {

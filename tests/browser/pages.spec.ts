@@ -68,6 +68,15 @@ async function deleteFile(page: Page, name: string): Promise<void> {
 }
 
 async function checkAccessibility(page: Page, what: string): Promise<void> {
+  // A row that is still fading in has too little contrast for a moment.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page }).analyze();
   const found = violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.html).join(" | ")}`);
   expect(found, what).toEqual([]);

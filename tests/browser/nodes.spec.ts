@@ -54,7 +54,7 @@ test("only the repaired nodes are up @repaired", async () => {
 });
 
 test("every file opens after a restore from a backup @restored", async () => {
-  expect(await downloadAll()).toEqual(expect.arrayContaining([FIRST, "with-four-nodes.txt"]));
+  expect(await downloadAll()).toEqual([FIRST, "with-four-nodes.txt"]);
   expect(await upload("after-the-restore.txt")).toBe("saved");
 });
 

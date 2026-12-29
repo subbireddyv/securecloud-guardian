@@ -50,7 +50,7 @@ try {
     Invoke-Check "browser: the demo for GitHub Pages" { cmd /c "$demo run --rm --build --no-deps demo-check" }
     Invoke-Check "the real website holds no demo code" {
         # grep answers 1 if it finds nothing.
-        Invoke-Compose run --rm --no-deps --entrypoint grep web -rlE "demo.invalid^|guardian-demo^|Demo@Cloud^|online demo^|Demo version" /usr/share/nginx/html
+        cmd /c "$compose run --rm --no-deps --entrypoint grep web -rlE ""demo.invalid|guardian-demo|Demo@Cloud|online demo|Demo version"" /usr/share/nginx/html"
         $global:LASTEXITCODE = [int]($LASTEXITCODE -ne 1)
     }
 

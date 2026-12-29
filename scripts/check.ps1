@@ -115,7 +115,8 @@ try {
     }
 
     # The backup needs a stopped app. The restored copy gets the passwords of the test accounts.
-    Invoke-Setup { Invoke-Compose stop }
+    # "down" also frees its networks. Docker has room for only about 30 on one computer.
+    Invoke-Setup { Invoke-Compose down }
     Invoke-Setup { powershell -NoProfile -ExecutionPolicy Bypass -File scripts\backup.ps1 -Folder $backups -Project scg-test }
     Invoke-Setup { powershell -NoProfile -ExecutionPolicy Bypass -File scripts\restore.ps1 -File (Get-ChildItem $backups\*.tar).FullName -Project scg-restore-test }
     Invoke-Setup { cmd /c "$restored up -d --wait $app" }

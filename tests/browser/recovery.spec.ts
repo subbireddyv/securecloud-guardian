@@ -20,6 +20,8 @@ test.describe.configure({ mode: "serial" });
 const NAME = "olive";
 const PASSWORD = "Lemon-trees-7-up";
 const NEW_PASSWORD = "Quiet-harb0r-lamp";
+// Not one of the accounts whose files other tests count.
+const FRIEND = "olive-friend";
 const FILE = "olive-notes.txt";
 
 let olive: Page;
@@ -146,6 +148,20 @@ test("a new code needs the password, and changes nothing until it is saved", asy
   await codeWorks(page, NAME, skippedCode);
 });
 
+test("a page that is closed at the first code leaves no account behind", async ({ browser }) => {
+  for (const isLast of [false, true]) {
+    const page = await newPage(browser);
+    await startSignUp(page, FRIEND);
+    if (isLast) {
+      await saveRecoveryCode(page);
+      await expect(page.getByText("Your account is ready.")).toBeVisible();
+      await loggedIn(page, FRIEND, PASSWORD);
+      await expect(reminder(page)).toHaveCount(0);
+    }
+    await page.context().close();
+  }
+});
+
 test("a new code replaces the old one, and keeps the files, shares and password", async ({ page }) => {
   await openPage(olive, "My files");
   await olive.getByTestId("file-input").setInputFiles({
@@ -154,7 +170,7 @@ test("a new code replaces the old one, and keeps the files, shares and password"
   const share = olive.getByRole("button", { name: `Share ${FILE}` });
   await share.click();
   const sharing = olive.getByRole("dialog");
-  await sharing.getByLabel("User ID").fill("alice");
+  await sharing.getByLabel("User ID").fill(FRIEND);
   await sharing.getByRole("button", { name: "Find" }).click();
   await sharing.getByRole("button", { name: /^Share/ }).click();
   await expect(sharing.getByRole("button", { name: /Remove/ })).toBeVisible();
@@ -174,8 +190,8 @@ test("a new code replaces the old one, and keeps the files, shares and password"
   await loggedIn(page, detailsOf(NAME).email, PASSWORD);
   await expect(reminder(page)).toHaveCount(0);
   await page.getByRole("button", { name: `Share ${FILE}` }).click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Remove alice" })).toBeVisible();
-  await loggedIn(page, "alice", readState()["password"] ?? "");
+  await expect(page.getByRole("dialog").getByRole("button", { name: `Remove ${FRIEND}` })).toBeVisible();
+  await loggedIn(page, FRIEND, PASSWORD);
   await openPage(page, "Shared with me");
   const saved = page.waitForEvent("download");
   await page.getByRole("button", { name: `Download ${FILE}` }).click();
@@ -221,20 +237,6 @@ test("a page that is closed at the new code keeps the old code", async ({ browse
   await codeIsRefused(later, NAME, unsaved);
   await codeWorks(later, NAME, readState()["accountPageCode"] ?? "");
   await later.context().close();
-});
-
-test("a page that is closed at the first code leaves no account behind", async ({ browser }) => {
-  for (const isLast of [false, true]) {
-    const page = await newPage(browser);
-    await startSignUp(page, "olive-later");
-    if (isLast) {
-      await saveRecoveryCode(page);
-      await expect(page.getByText("Your account is ready.")).toBeVisible();
-      await loggedIn(page, "olive-later", PASSWORD);
-      await expect(reminder(page)).toHaveCount(0);
-    }
-    await page.context().close();
-  }
 });
 
 test("an admin account works the same way", async ({ page }) => {

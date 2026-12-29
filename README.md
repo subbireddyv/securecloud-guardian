@@ -8,7 +8,7 @@ nodes, so the server never sees a readable file, a file name or a password.
 **Live demo:** https://subbireddyv.github.io/securecloud-guardian/ It runs only in your browser, with a
 simulated server. [How to use it](#the-online-demo)
 
-**Read more:** [project document (PDF)](docs/SecureCloud-Guardian-Project-Document.pdf) · [presentation (PDF)](docs/SecureCloud-Guardian-Presentation.pdf)
+**Read more:** [project document (Word)](docs/SecureCloud-Guardian-Project-Document.docx) · [presentation (PowerPoint)](docs/SecureCloud-Guardian-Presentation.pptx)
 
 ## Main features
 
@@ -16,8 +16,8 @@ simulated server. [How to use it](#the-online-demo)
 - **Two nodes can fail.** Any three of the five pieces rebuild a file.
 - **Files and folders.** Upload whole folders with subfolders, open them, search in all of them.
 - **Private sharing.** The file key is locked for one person, and both can compare key fingerprints.
-- **Login with user ID, email or phone number.** The password is never sent. A recovery code helps if it
-  is forgotten.
+- **Login with user ID, email or phone number.** The password is never sent. An optional recovery
+  code helps if it is forgotten.
 - **Your account is yours.** Change your details and password, or delete the account with all files.
 - **Admin pages** for users, invites, limits, the audit log and activity warnings. Admins cannot open files.
 - Works with a keyboard, on phones, in dark and light mode, and without motion if you prefer that.
@@ -94,13 +94,15 @@ There is no default admin. The person who runs the server makes the first one:
 
 2. On http://localhost:8090, choose **Create an account**, then **I have an invite code**, and paste the code.
 3. Type a user ID, for example `admin`, and **choose your own strong password**. Email and phone can stay empty.
-4. Save the recovery code, type the three groups, and log in.
+4. Save the recovery code, or skip it for now, and log in. The code is only for a forgotten password.
+
+The invite code works once, for 7 days. **The code expires, the account does not.**
 
 An admin account has no files. For your own files, make a second, normal account.
 
 **To give another person admin access:** log in as an admin, open **Invites**, choose **Invite an admin** and type
 your password. Send the code to that person in a private way. It works once, for 24 hours, and makes a new
-admin account.
+admin account. The code expires, the account does not.
 
 ### If something goes wrong
 
@@ -141,8 +143,8 @@ docker compose restart node2
 
 **"Sign-up is by invite only"**: an admin has closed the sign-up. Ask for an invite code.
 
-**The recovery code was not saved, but you can still log in**: the app cannot show the old code again. Download
-your files, delete the account, and make a new one with another user ID.
+**The recovery code is lost, but you can still log in**: open **Account** and choose **Create a new code**. The
+app cannot show the old code again, and the old code stops working.
 
 **Nobody can log in as an admin any more**: make a new admin with the command from
 [The first admin](#the-first-admin).
@@ -165,7 +167,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\check.ps1
 
 **Create an account.** Choose **Create an account** and fill in every field, for example user ID `maya`, email
 `maya@example.com` and phone `+1 202 555 0123`. The user ID cannot be changed later. Then you see a recovery
-code, only once. Save it, and type three groups of it.
+code, only once. Download or copy it and choose **I saved it**, or choose **Skip for now**. The code is only for
+a forgotten password. You do not need it to log in.
 
 **Log in** with your user ID, email or phone number, and your password. After a reload you log in again,
 because the keys are only in the memory of the page.
@@ -176,8 +179,11 @@ number of files and the size. Empty folders are skipped. Up to 2000 files at onc
 **Share.** Choose **Share** next to a file and type the user ID of the other person. Compare the fingerprint with
 them by phone. Sharing is for single files, not for folders.
 
-**Forgot the password?** Choose **Forgot your password?** on the login page and type the recovery code. You get a
-new code. Without password and code, nobody can open your files again.
+**Forgot the password?** Choose **Forgot your password?** on the login page and type the recovery code. You set a
+new password and get a new code. Without password and code, nobody can open your files again.
+
+**New recovery code.** Open **Account**, choose **Create a new code**, and type your password. The old code stops
+working. Your files, shares and password stay the same. If you skipped the code, My files reminds you.
 
 **Delete the account.** Open **Account**, choose **Delete my account**, and type your password. This deletes your
 details, keys, shares and files for good. Nobody can use your user ID again. The audit log keeps only a random
@@ -359,7 +365,7 @@ activity at odd hours were missed. [Details and all results](docs/activity-warni
 - Files can have up to 400 MiB. Edge on Windows sometimes lost larger ones before they were saved
   ([test](docs/design.md#large-files)).
 - All five nodes run on one computer, so they are not a backup.
-- Losing both the password and the recovery code means losing the files.
+- Losing the password without a recovery code means losing the files. Nobody can reset a password.
 - The app sends no email or SMS, so it does not check that an email or phone number is yours.
 - Names, emails and phone numbers can be read by admins and by the person who runs the server.
 - Folders cannot be renamed or moved.

@@ -213,6 +213,17 @@ The backend can read every table, and scikit-learn brings a lot of code. In its 
 small database role and no internet, a mistake there cannot reach files or keys. The app also keeps
 working if it stops. The cost is one more container, with a limit of 384 MiB of memory.
 
+## The recovery code can be skipped
+
+Before, everybody had to type three groups of the code to finish the sign-up. This proved that the code was
+written down, but it was tiring, and people without need for it could not go on. Now one button says that it is
+saved, and another one skips it after a warning. The cost: more people may have no code when they forget their
+password. A reminder and a new code from the Account page make up for a part of that.
+
+The account is made on the server only when one of the buttons is pressed. So a closed page leaves no account
+without a code that nobody has seen, and does not use up an invite. After a forgotten password there is no
+skip button, because the old password and code must keep working until the new code is saved.
+
 ## Demo: a pretend server behind the real pages
 
 The demo answers the website's own requests inside the page. So visitors use the real pages and the

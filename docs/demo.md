@@ -9,13 +9,13 @@ still there after a reload. Nothing is sent anywhere.
 1. Open https://subbireddyv.github.io/securecloud-guardian/ and choose **Create an account**.
 2. Type made-up details, for example user ID `maya`, email `maya@example.com` and phone
    `+1 202 555 0123`. **Do not use a password that you use on another site.**
-3. Save the recovery code, type the three groups, and log in.
+3. Save the recovery code, or skip it for now, and log in. It is only for a forgotten password.
 4. Upload a file or a folder. Then switch off two nodes on the page **Storage nodes** and download it again.
 5. To try sharing, create a second account, or share a file with the sample user `lena`.
 
 **Admin pages:** log in with user ID `admin` and password `Demo@Cloud2026`. This login is public and the
 same for everybody. It is only for the online demo and opens only sample data and the accounts made in
-your own browser. Nobody can change its password, disable it or delete it. It does not work in the real app.
+your own browser. Nobody can change its password or recovery code, disable it or delete it. It does not work in the real app.
 
 To remove everything, choose **Delete all demo data** on the page Storage nodes, or delete the data of the
 site in your browser.

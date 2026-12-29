@@ -99,14 +99,27 @@ might not appear. Comparing fingerprints again is the defence.
 HPKE auth mode they can also make a share to that user look like it came from
 someone else, with content they chose.
 
-**Old recovery codes with old backups.** Recovery makes new shares of the same
-master key. An old code and an old copy of share 2 still rebuild it.
+**Old recovery codes with old backups.** Recovery and a new code from the Account page make new shares of
+the same master key. The app then refuses the old code. But an old code and an old copy of share 2 still
+rebuild the master key. If somebody else has your old code and may also have a copy of the database, make a
+new account and upload the files again.
 
 **Loss of the computer or the database.** All five nodes run on one computer, so
 they show the method but do not survive losing it. PostgreSQL is a single copy.
 Losing it loses every wrapped key, and so every file.
 
-**Loss of both the password and the recovery code.** Nobody can restore the files.
+**Loss of the password without a recovery code.** Nobody can restore the files. The code can be skipped, so
+this can happen more easily. The app warns before that, reminds the person after each login, and lets them
+make a code later. The server and the admins cannot reset a password.
+
+**A code that was not really saved.** The app no longer checks this by asking for parts of the code. It
+believes the button **I saved it**. A new code can be made at any time with the password.
+
+**Who skipped the code.** The server stores this for each account. Whoever can read the database can see it.
+It does not help to open the account. The code itself never reaches the server.
+
+**An open page without the person.** Somebody at an open session cannot make a new code, because this needs
+the password.
 
 **Personal details, against the person who runs the server.** Names, email addresses and phone
 numbers are not encrypted in the database, because an admin must be able to see them. Whoever runs the

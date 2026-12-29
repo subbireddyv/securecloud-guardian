@@ -200,13 +200,14 @@ These are settings of the backend, except the rules for names and the sizes of e
 | Invite for a user | Works once, within 7 days |
 | Invite for an admin | Works once, within 24 hours from the website, 7 days from the command |
 | Folder upload | 2000 files at once, 20 levels. Checked in the browser |
-| Sign-up, after the first step | 10 minutes |
+| Sign-up, after the first step | 30 minutes. The person saves the recovery code in this time |
 | Account that was not activated | Removed after 1 hour. Its name is free again then |
 | New accounts without an invite | 30 per hour in the whole system |
 | Waiting accounts without an invite | 20 in the whole system |
 | Waiting login | 60 seconds |
 | Session | 8 hours |
 | Recovery, after the code was accepted | 10 minutes |
+| New recovery code, after the password was accepted | 10 minutes |
 | Unfinished upload | 24 hours |
 | Storage per user | 2 GiB of encrypted data. Unfinished uploads count. An admin can change it |
 | Storage for all users together | 20 GiB of encrypted data. An admin can change it |
@@ -274,16 +275,25 @@ There is no default admin and no default password.
    3 passes and 4 lanes.
 2. The server checks the details, the sign-up mode or the invite, and whether the names are free. It
    returns the user ID and a sign-up token that works once. An admin can leave out email and phone.
-3. The browser makes the key pair, master key and shares, and sends the protected records
-   with the token. The server checks the mode, the invite, the limits and the names again.
-   An invite is now used, and the account waits for activation.
-4. The browser shows the recovery code once, with Copy and Download. The user types 3 groups
-   of it, chosen at random. If they are right, the browser sends the recovery proof. The
-   server compares it with the stored hash and activates the account.
+3. The browser makes the key pair, master key and shares, and shows the recovery code once,
+   with Copy and Download. Nothing is stored on the server yet.
+4. The user chooses **I saved it**, or **Skip for now** and confirms a warning. The browser then sends
+   the protected records with the token. The server checks the mode, the invite, the limits and
+   the names again. An invite is now used, and the account waits for activation.
+5. The browser sends the recovery proof at once. The server compares it with the stored hash,
+   activates the account, and remembers if the code was saved or skipped.
+
+If the page is closed before step 4, there is no account, and the names and the invite stay free.
+If the connection breaks between steps 4 and 5, the names stay taken until the waiting account is
+removed, after at most 1 hour.
 
 If two people sign up with the same name at the same moment, the database accepts one. The
-other gets the message that the name is taken. If the page is closed before step 4, the
-names stay taken until the waiting account is removed, after at most 1 hour.
+other goes back to the form, which says that the name is taken and that the code they saw does not work.
+
+The server cannot check that a person really saved the code. It only knows which button was pressed,
+in `users.recovery_code_saved`. After **Skip for now** the code that was on the page would still work.
+My files, or Overview for an admin, then shows a reminder. It can be closed, and comes back with the next
+login. Accounts from before this choice count as saved, because they had to type parts of their code.
 
 The limits on new and waiting accounts are for sign-ups without an invite. Invites still
 work when the limits are reached.
@@ -493,8 +503,8 @@ and blocks new downloads at once.
    private key. Shares 2 and 3 rebuild the master key. It also returns the user ID, because the
    password must not contain it.
 3. The user sets a new password, which must follow the password rule. The browser makes three new shares and a new code.
-4. The user types 3 groups of the new code. Only then does the browser send the new
-   records. Until that moment the old password and code still work.
+4. The browser shows the new code. Only when the user chooses **I saved it** does it send the new
+   records. Until that moment the old password and code still work, also if the page is closed.
 5. The server replaces the old records and ends all sessions.
 
 The master key does not change, so the private key and known-keys list still open.
@@ -506,6 +516,21 @@ SHA-256. It is written in Base32 (RFC 4648) without padding, in groups of 4 spli
 by `-`. Case and spaces are ignored. The last part catches typing mistakes.
 
 If both the password and the code are lost, the files are lost.
+
+### A new code without a recovery
+
+A person who is logged in can make a new code on the Account page, as often as they want.
+
+1. The browser proves the current password with a new OPAQUE login. An open session alone is not enough.
+2. It opens the master key with the password, and splits the same master key into three new shares. It
+   registers the same password again for every name, because share 1 is encrypted for each.
+3. It shows the new code. When the user chooses **I saved it**, it sends the login records with the
+   new share 1, share 2 and the hash of the new proof. The server replaces all of them in one transaction.
+
+The old share 3 does not fit to the new share 2, and the server has no hash of its proof any more, so the
+old code stops working. The master key, the private key, the files, the shares with other people, the
+password and the open sessions stay the same. If the password or a name was changed in between, the server
+refuses and nothing changes.
 
 ## Storage nodes
 
@@ -550,7 +575,7 @@ action, the target and, for file actions, the size. The activity warnings are ma
 
 | Group | Actions |
 |---|---|
-| Accounts | Sign-up, activation, login, failed login, logout, password change, recovery started, finished and failed, name changed, contact changed, account deleted |
+| Accounts | Sign-up, activation, login, failed login, logout, password change, recovery started, finished and failed, new recovery code, name changed, contact changed, account deleted |
 | Files | Upload, cancelled upload, download, share, removed share, delete, repair |
 | Admin | Invite created and removed, user disabled and enabled, space limits, sign-up mode, activity warning closed as fine or handled |
 
@@ -614,6 +639,7 @@ bytes. Errors have the form `{"detail": "a_short_code"}`.
 | `POST /api/logout`, `GET /api/account` | Logged in |
 | `POST /api/password/start`, `/finish` | Logged in, with the current password |
 | `PUT /api/account/name` | Logged in |
+| `POST /api/account/recovery-code/start`, `/finish` | Logged in, with the current password |
 | `POST /api/account/contact/start`, `/finish`, `POST /api/account/delete` | Logged in, with the current password |
 | `GET /api/overview` | Admin |
 | `GET` and `POST /api/invites`, `DELETE /api/invites/{id}` | Admin |
@@ -672,7 +698,7 @@ see the admin pages and users see their files.
 
 | Table | Main contents |
 |---|---|
-| `users` | User ID (`username`), role, state, public key, encrypted private key, share 2, recovery proof hash, encrypted known-keys list and its version, own space limit |
+| `users` | User ID (`username`), role, state, public key, encrypted private key, share 2, recovery proof hash, if the code was saved, encrypted known-keys list and its version, own space limit |
 | `login_names` | User ID, email or phone, its kind, the user, OPAQUE record, encrypted share 1 |
 | `user_details` | First and last name |
 | `deleted_usernames` | Keyed hashes of the user IDs of deleted accounts |

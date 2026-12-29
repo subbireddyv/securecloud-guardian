@@ -1,7 +1,10 @@
+import { useRef } from "react";
+
 import { HeroPicture } from "../components/HeroPicture";
 import { Link } from "../components/Link";
 import { BrowserPicture, SharePicture, ThreePiecesPicture } from "../components/pictures";
 import { SpotlightCard } from "../components/SpotlightCard";
+import { useReveal } from "../motion";
 import { NODES_TO_READ, NODES_TO_SAVE, nodesUp, type HealthState } from "../nodes";
 
 function nodeSummary(health: HealthState): string {
@@ -47,8 +50,10 @@ interface HomePageProps {
 }
 
 export function HomePage({ health, checkedAt }: HomePageProps) {
+  const page = useRef<HTMLElement>(null);
+  useReveal(page);
   return (
-    <main id="main" className="home">
+    <main ref={page} id="main" className="home">
       <section className="hero">
         <h1 tabIndex={-1}>
           Your files, locked before <span className="glow-text">they leave you</span>
@@ -75,7 +80,7 @@ export function HomePage({ health, checkedAt }: HomePageProps) {
         </p>
       </section>
 
-      <section id="features" aria-labelledby="features-title">
+      <section id="features" className="reveal" aria-labelledby="features-title">
         <h2 id="features-title">Private by design, even from the server</h2>
         <ul className="features">
           {FEATURES.map(({ title, text, Picture }) => (
@@ -90,7 +95,7 @@ export function HomePage({ health, checkedAt }: HomePageProps) {
         </ul>
       </section>
 
-      <section id="how" aria-labelledby="how-title">
+      <section id="how" className="reveal" aria-labelledby="how-title">
         <h2 id="how-title" className="visually-hidden">
           How it works
         </h2>
@@ -104,7 +109,7 @@ export function HomePage({ health, checkedAt }: HomePageProps) {
         </ol>
       </section>
 
-      <section id="limits" className="limits" aria-labelledby="limits-title">
+      <section id="limits" className="limits reveal" aria-labelledby="limits-title">
         <h2 id="limits-title">What it cannot protect against</h2>
         <p>
           A server that sends bad code, a device with malware, losing both your password and recovery

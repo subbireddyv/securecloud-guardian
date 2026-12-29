@@ -53,15 +53,16 @@ function Pieces({ file, up }: { file: ListedFile; up: string[] | undefined }) {
 
 interface FolderRowProps {
   folder: Folder;
+  isNew: boolean;
   onOpen: () => void;
   onDelete: () => void;
 }
 
-function FolderRow({ folder: { name, files }, onOpen, onDelete }: FolderRowProps) {
+function FolderRow({ folder: { name, files }, isNew, onOpen, onDelete }: FolderRowProps) {
   const label = plainName(name);
   const size = files.reduce((sum, file) => sum + (file.opened?.details.size ?? file.size), 0);
   return (
-    <TableRow className="file-row folder-row">
+    <TableRow className={`file-row folder-row ${isNew ? "is-new" : ""}`}>
       <TableRowHeader>
         <div className="file-title">
           <span className="type is-folder">
@@ -112,6 +113,7 @@ function Place({ file: { folder, folderLost } }: { file: ListedFile }) {
 
 interface FileRowProps {
   file: ListedFile;
+  isNew: boolean;
   showPlace: boolean;
   senderNote: ReactNode;
   /** Undefined if the state of the nodes is unknown. */
@@ -129,11 +131,11 @@ function Access({ file: { sharedWith } }: { file: ListedFile }) {
   return sharedWith.length > 3 ? `You and ${count(sharedWith.length, "other")}` : `You, ${sharedWith.join(", ")}`;
 }
 
-function FileRow({ file, showPlace, senderNote, up, download, problem, onDownload, onShare, onDelete }: FileRowProps) {
+function FileRow({ file, isNew, showPlace, senderNote, up, download, problem, onDownload, onShare, onDelete }: FileRowProps) {
   const details = file.opened?.details;
   const label = details ? plainName(details.name) : "the damaged file";
   return (
-    <TableRow className="file-row">
+    <TableRow className={`file-row ${isNew ? "is-new" : ""}`}>
       <TableRowHeader>
         <div className="file-title">
           <TypeBadge name={details?.name} />
@@ -207,6 +209,7 @@ interface FileTableProps {
   onDeleteFolder?: (folder: Folder) => void;
   /** Says under each file in which folder it is. */
   showPlace?: boolean;
+  fresh?: ReadonlySet<string>;
   /** Undefined while the list is loading. */
   files: ListedFile[] | undefined;
   up: string[] | undefined;
@@ -225,6 +228,7 @@ export function FileTable({
   onOpenFolder,
   onDeleteFolder,
   showPlace = false,
+  fresh,
   files,
   up,
   downloads,
@@ -253,6 +257,7 @@ export function FileTable({
           <FolderRow
             key={`folder ${folder.name}`}
             folder={folder}
+            isNew={folder.files.every(({ id }) => fresh?.has(id))}
             onOpen={() => onOpenFolder?.(folder)}
             onDelete={() => onDeleteFolder?.(folder)}
           />
@@ -261,6 +266,7 @@ export function FileTable({
           <FileRow
             key={file.id}
             file={file}
+            isNew={fresh?.has(file.id) ?? false}
             showPlace={showPlace}
             senderNote={senderNote?.(file)}
             up={up}

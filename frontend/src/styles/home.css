@@ -57,6 +57,12 @@
   box-shadow: 0 0 44px var(--glow);
 }
 
+.hero-stage {
+  position: relative;
+  width: 100%;
+  margin-top: 2rem;
+}
+
 .hero-picture {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 2.3fr) minmax(0, 12.25rem);
@@ -64,7 +70,6 @@
   isolation: isolate;
   overflow: clip;
   width: 100%;
-  margin-top: 2rem;
   padding: 1.75rem clamp(1.5rem, 5vw, 4.5rem);
   text-align: left;
   background: light-dark(rgb(255 255 255 / 85%), rgb(10 16 30 / 86%));

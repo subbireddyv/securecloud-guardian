@@ -7,6 +7,7 @@ import "./styles/beams.css";
 import "./styles/home.css";
 import "./styles/files.css";
 import "./styles/account.css";
+import "./styles/motion.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The page has no root element");

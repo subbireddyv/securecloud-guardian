@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Account, ListedFile, Session } from "./api";
 import { savedName } from "./fileName";
@@ -16,6 +16,9 @@ export function useFiles(
   reloadKey: string | undefined,
 ) {
   const [files, setFiles] = useState<ListedFile[]>();
+  /** The files that came with the last refresh. They slide into the list. */
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  const known = useRef<Set<string>>(undefined);
   const [account, setAccount] = useState<Account>();
   const [listProblem, setListProblem] = useState<string>();
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -25,6 +28,10 @@ export function useFiles(
     () =>
       Promise.all([session.listFiles(), session.account()]).then(
         ([list, current]) => {
+          const before = known.current;
+          const isNew = ({ id }: ListedFile) => before !== undefined && !before.has(id);
+          setFresh(new Set(list.filter(isNew).map(({ id }) => id)));
+          known.current = new Set(list.map(({ id }) => id));
           setFiles(list);
           setAccount(current);
           setListProblem(undefined);
@@ -84,7 +91,7 @@ export function useFiles(
     if (!session.closed.aborted) await refresh();
   };
 
-  return { files, account, listProblem, problems, downloads, refresh, download, remove, removeAll, deleting };
+  return { files, fresh, account, listProblem, problems, downloads, refresh, download, remove, removeAll, deleting };
 }
 
 export type FilesState = ReturnType<typeof useFiles>;

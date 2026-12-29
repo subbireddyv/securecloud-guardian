@@ -7,6 +7,7 @@ import "../src/styles/beams.css";
 import "../src/styles/home.css";
 import "../src/styles/files.css";
 import "../src/styles/account.css";
+import "../src/styles/motion.css";
 import { startDemo } from "./demo";
 import "./demo.css";
 import { DemoBar } from "./DemoBar";

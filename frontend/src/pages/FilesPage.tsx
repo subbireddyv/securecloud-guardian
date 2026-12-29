@@ -141,6 +141,7 @@ export function FilesPage({ session, state, uploads, health, onError }: FilesPag
             files={shown?.files}
             folders={shown?.folders ?? []}
             showPlace={isSearch}
+            fresh={state.fresh}
             onOpenFolder={({ name }) => {
               open([...path, name]);
             }}

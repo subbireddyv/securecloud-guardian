@@ -63,6 +63,18 @@ export const BackIcon = () => (
   </Icon>
 );
 
+export const PauseIcon = () => (
+  <Icon>
+    <path d="M8 5v14M16 5v14" />
+  </Icon>
+);
+
+export const PlayIcon = () => (
+  <Icon>
+    <path d="M7 4l13 8-13 8z" />
+  </Icon>
+);
+
 export const ServerIcon = () => (
   <Icon>
     <path d="M3 4h18v7H3zM3 13h18v7H3zM7 7.5h.5M7 16.5h.5" />

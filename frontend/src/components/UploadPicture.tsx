@@ -17,26 +17,29 @@ export function UploadPicture({ upload, up }: UploadPictureProps) {
   const { chunks = 0, locked = 0, stored = 0, piecesOn = {} } = upload?.progress ?? {};
   const working = upload?.state === "working";
   const sending = working && locked > stored;
+  const locking = working && !sending && (locked < chunks || !chunks);
+  const look = !upload ? "is-idle" : locking && locked === 0 ? "is-open" : "";
   const nodes = NODES.map((node) => {
     const pieces = piecesOn[node] ?? 0;
     const isDown = nodeState(node, up) === "down" || pieces < stored;
     return { node, pieces, isDown };
   });
   const lines: BeamLine[] = [
-    { from: "file", to: "lock", state: working && !sending && (locked < chunks || !chunks) ? "moving" : "still" },
+    { from: "file", to: "lock", ...(locking ? { state: "moving", parcel: "page" } : { state: "still" }) },
     ...nodes.map(({ node, isDown }): BeamLine => ({
       from: "lock",
       to: node,
-      state: isDown ? "broken" : sending ? "moving" : "still",
+      ...(isDown ? { state: "broken" } : sending ? { state: "moving", parcel: "piece" } : { state: "still" }),
     })),
   ];
   return (
-    <BeamField lines={lines} className={`upload-picture ${upload ? "" : "is-idle"}`} aria-hidden="true">
+    <BeamField lines={lines} className={`upload-picture ${look}`} aria-hidden="true">
       <div className="upload-file" data-point="file">
         <PageIcon />
       </div>
       <div className="upload-lock" data-point="lock">
         <PadlockIcon />
+        {upload?.state === "saved" && <span key={upload.id} className="upload-done" />}
       </div>
       <ul>
         {nodes.map(({ node, pieces, isDown }) => (

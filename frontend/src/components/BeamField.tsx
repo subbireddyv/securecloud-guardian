@@ -6,6 +6,8 @@ export interface BeamLine {
   to: string;
   /** Moving: data is on its way. Broken: nothing can arrive. */
   state: "still" | "moving" | "broken";
+  /** Something that travels along the line. Without it, there is only light. */
+  parcel?: "page" | "piece";
 }
 
 type Boxes = Record<string, DOMRect>;
@@ -23,6 +25,18 @@ function curve(from: DOMRect, to: DOMRect): string {
   }
   const middle = (from.right + to.left) / 2;
   return path([from.right, centerY(from), middle, centerY(from), middle, centerY(to), to.left, centerY(to)]);
+}
+
+function Parcel({ kind, path }: { kind: "page" | "piece"; path: string }) {
+  return (
+    <g className={`parcel is-${kind}`} style={{ offsetPath: `path("${path}")` }}>
+      {kind === "page" ? (
+        <path className="parcel-page" d="M-11-14h15l7 7v21h-22z" />
+      ) : (
+        <rect className="parcel-piece" x="-7" y="-7" width="14" height="14" rx="4" />
+      )}
+    </g>
+  );
 }
 
 interface BeamFieldProps extends ComponentProps<"div"> {
@@ -59,7 +73,7 @@ export function BeamField({ lines, className = "", children, ...props }: BeamFie
   return (
     <div ref={field} className={`beam-field ${className}`} {...props}>
       <svg className="beams" aria-hidden="true">
-        {lines.map(({ from, to, state }) => {
+        {lines.map(({ from, to, state, parcel }) => {
           const [start, end] = [boxes[from], boxes[to]];
           if (!start || !end) return null;
           const path = curve(start, end);
@@ -67,6 +81,7 @@ export function BeamField({ lines, className = "", children, ...props }: BeamFie
             <g key={`${from}-${to}`} className={`beam-line is-${state}`}>
               <path className="beam-track" d={path} />
               {state === "moving" && <path className="beam" d={path} pathLength="100" />}
+              {parcel && <Parcel kind={parcel} path={path} />}
             </g>
           );
         })}

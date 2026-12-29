@@ -87,7 +87,7 @@ async function transfer(session: Session, data: Blob | undefined, digest: string
 async function createAccounts(names: string[]): Promise<void> {
   for (const name of names) {
     const [random = 0] = crypto.getRandomValues(new Uint32Array(1));
-    const recovery = await signUp({
+    const account = await signUp({
       username: name,
       firstName: "Speed",
       lastName: "Test",
@@ -95,8 +95,7 @@ async function createAccounts(names: string[]): Promise<void> {
       phone: `+1555${String(random % 1e7).padStart(7, "0")}`,
       password: PASSWORD,
     });
-    const groups = recovery.code.split("-");
-    await recovery.confirm(recovery.askedGroups.map((position) => groups[position] ?? ""));
+    await account.finish();
   }
 }
 

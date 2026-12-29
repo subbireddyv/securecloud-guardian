@@ -39,13 +39,14 @@ test("the first admin signs up with the invite from the command", async () => {
           (error: { code?: string; name: string }) => error.code ?? error.name,
         );
       const recovery = await api.signUp(account);
-      const groups = recovery.code.split("-");
-      const right = recovery.askedGroups.map((position) => groups[position] ?? "");
-      const beforeCheck = await attempt(api.logIn(account.username, account.password));
-      const wrongGroups = await attempt(recovery.confirm(["AAAA", "BBBB", "CCCC"]));
-      await recovery.confirm(right.map((group) => ` ${group.toLowerCase()} `));
+      const beforeFinish = await attempt(api.logIn(account.username, account.password));
+      // A page that was closed now would not have used up the invite or the names.
+      const inviteBefore = await attempt(api.signUp({ ...account, ...somebodyElse }));
+      const namesBefore = await attempt(api.signUp(account));
+      await recovery.finish();
       const inviteAgain = await attempt(api.signUp({ ...account, ...somebodyElse }));
-      return { beforeCheck, wrongGroups, inviteAgain, asked: recovery.askedGroups.length };
+      const finishAgain = await attempt(recovery.finish());
+      return { beforeFinish, inviteBefore, namesBefore, inviteAgain, finishAgain };
     },
     [
       { ...detailsOf(ADMIN.name), password: ADMIN.password, inviteToken: invite },
@@ -53,10 +54,11 @@ test("the first admin signs up with the invite from the command", async () => {
     ] as const,
   );
   expect(result).toEqual({
-    beforeCheck: "login_failed",
-    wrongGroups: "RecoveryCodeError",
+    beforeFinish: "login_failed",
+    inviteBefore: "none",
+    namesBefore: "none",
     inviteAgain: "invite_not_valid",
-    asked: 3,
+    finishAgain: "activation_failed",
   });
   await logIn(admin, ADMIN.name, ADMIN.password);
 });
@@ -293,8 +295,7 @@ test("a forgotten password can be replaced with the recovery code", async () => 
       const recovery = await setPassword(newPassword);
       // Nothing has changed yet, so the old password still works.
       const oldBefore = await attempt(api.logIn("alice", oldPassword));
-      const groups = recovery.code.split("-");
-      await recovery.confirm(recovery.askedGroups.map((position) => groups[position] ?? ""));
+      await recovery.finish();
       return {
         newCode: recovery.code,
         errors: {

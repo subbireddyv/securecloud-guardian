@@ -67,9 +67,9 @@ async function logIn(page: Page, name: string, secret: string, title = "My files
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 }
 
-/** Reads the code from the page, saves it like a person would, and types the asked groups. */
-async function keepRecoveryCode(page: Page, finish: string): Promise<string> {
-  await expect(page.getByRole("heading", { name: "Save your recovery code" })).toBeFocused();
+/** Reads the code from the page and saves it like a person would. */
+async function keepRecoveryCode(page: Page, title = "Save your recovery code"): Promise<string> {
+  await expect(page.getByRole("heading", { name: title })).toBeFocused();
   await expect(page.getByText("Nobody can restore this code.")).toBeVisible();
   const groups = await page.getByTestId("recovery-code").locator("span").allTextContents();
   const waiting = page.waitForEvent("download");
@@ -77,19 +77,10 @@ async function keepRecoveryCode(page: Page, finish: string): Promise<string> {
   const saved = await waiting;
   expect(saved.suggestedFilename()).toMatch(/^recovery-code-[a-z]+\.txt$/);
   expect(readFileSync(await saved.path(), "utf8")).toContain(`Recovery code: ${groups.join("-")}`);
-  await page.getByRole("button", { name: "I saved the code" }).click();
+  await page.getByRole("button", { name: "I saved it" }).click();
+  await expect(page.getByRole("heading", { name: "Log in to your files" })).toBeVisible();
   // The code is no longer on the page.
   expect(await page.locator("body").textContent()).not.toContain(groups[0]);
-
-  const fields = page.getByLabel(/^Group \d+$/);
-  await expect(fields).toHaveCount(3);
-  for (const field of await fields.all()) await field.fill("AAAA");
-  await page.getByRole("button", { name: finish }).click();
-  await expect(page.getByRole("alert")).toContainText("do not match the recovery code");
-  for (const label of await page.locator("label", { hasText: /^Group/ }).allTextContents()) {
-    await page.getByLabel(label, { exact: true }).fill(groups[Number(label.slice(6)) - 1] ?? "");
-  }
-  await page.getByRole("button", { name: finish }).click();
   return groups.join("-");
 }
 
@@ -136,7 +127,7 @@ test("sign-up shows the rules, and the recovery code once", async () => {
   await expect(repeated).toHaveAccessibleDescription("The two passwords are not the same.");
   await repeated.fill(CARLA.password);
   await carla.getByRole("button", { name: "Continue", exact: true }).click();
-  carlaCode = await keepRecoveryCode(carla, "Create the account");
+  carlaCode = await keepRecoveryCode(carla);
   await expect(carla.getByText("Your account is ready.")).toBeVisible();
   // Neither the password nor the result of the check is sent.
   const body = sent.join("\n");
@@ -153,7 +144,7 @@ test("a taken name is refused with a clear message", async () => {
   await expect(dan.getByRole("alert")).toContainText("Some fields need a change.");
   await dan.getByLabel("User ID").fill(DAN.name);
   await dan.getByRole("button", { name: "Continue", exact: true }).click();
-  await keepRecoveryCode(dan, "Create the account");
+  await keepRecoveryCode(dan);
   await fillLogin(dan, DAN.name, DAN.password);
   await expect(dan.getByRole("heading", { name: "My files" })).toBeVisible();
 });
@@ -174,14 +165,18 @@ test("two people cannot get the same name at the same moment", async ({ browser 
     await page.goto("/signup");
     await fillSignUp(page, "grace", DAN.password);
   }
-  await Promise.all(
-    pages.map((page) => page.getByRole("button", { name: "Continue", exact: true }).click()),
-  );
+  for (const name of ["Continue", "I saved it"]) {
+    await Promise.all(pages.map((page) => page.getByRole("button", { name, exact: true }).click()));
+  }
   const outcome = async (page: Page) => {
-    const code = page.getByRole("heading", { name: "Save your recovery code" });
+    const ready = page.getByText("Your account is ready.");
     const taken = page.getByText("This user ID is taken.");
-    await expect(code.or(taken)).toBeVisible();
-    return (await taken.isVisible()) ? "taken" : "accepted";
+    await expect(ready.or(taken)).toBeVisible();
+    if (await ready.isVisible()) return "accepted";
+    // The form is back, and says that the code on the last page is worthless.
+    await expect(page.getByRole("alert")).toContainText("the recovery code that you saw does not work");
+    await expect(page.getByLabel("User ID")).toBeFocused();
+    return "taken";
   };
   expect((await Promise.all(pages.map(outcome))).sort()).toEqual(["accepted", "taken"]);
   for (const page of pages) await page.context().close();
@@ -410,7 +405,7 @@ test("the recovery code replaces a forgotten password", async () => {
   await expect(carla.getByRole("alert")).toContainText("does not meet every rule");
   await password(carla, "New password").fill(NEW_PASSWORD);
   await carla.getByRole("button", { name: "Continue" }).click();
-  const newCode = await keepRecoveryCode(carla, "Save the new password");
+  const newCode = await keepRecoveryCode(carla, "Save your new recovery code");
   expect(newCode).not.toBe(carlaCode);
   await expect(carla.getByText("Your new password is saved.")).toBeVisible();
   await fillLogin(carla, CARLA.name, CARLA.password);
@@ -551,7 +546,7 @@ test("invite-only mode", async ({ browser }) => {
   }
   await page.getByLabel("Invite code").fill(invite);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await keepRecoveryCode(page, "Create the account");
+  await keepRecoveryCode(page);
   await fillLogin(page, "frank", DAN.password);
   await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
   await page.context().close();

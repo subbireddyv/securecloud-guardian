@@ -36,8 +36,12 @@ secrets = {name: state[name].encode() for name in (
     "warningsPassword", "accountsPassword", "accountsNewPassword", "deletedUsername",
     "deletedFirstName", "deletedLastName", "deletedEmail", "adminInvite",
     "secondAdminPassword", "foldersPassword", "folderName", "innerFolderName",
+    "skippedCode", "accountPageCode", "accountPagePassword", "adminPageCode",
 )}
-for name in ("recoveryCode", "newRecoveryCode", "storyOldCode", "storyNewCode"):
+for name in (
+    "recoveryCode", "newRecoveryCode", "storyOldCode", "storyNewCode",
+    "skippedCode", "accountPageCode", "adminPageCode",
+):
     plain = secrets[name].replace(b"-", b"")
     secrets[f"{name} without dashes"] = plain
     code = base64.b32decode(plain + b"=" * (-len(plain) % 8))

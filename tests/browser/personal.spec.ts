@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { detailsOf, fillSignUp, readState, saveState, typeRecoveryCode } from "./helpers";
+import { detailsOf, fillSignUp, readState, saveRecoveryCode, saveState } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -70,7 +70,7 @@ test("sign-up checks every field and says what to change", async () => {
   await field(maya, "Last name").fill(MAYA.lastName);
   await maya.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(maya.getByTestId("recovery-code")).toBeVisible();
-  await typeRecoveryCode(maya, "Create the account");
+  await saveRecoveryCode(maya);
   await expect(maya.getByText("Your account is ready.")).toBeVisible();
 });
 
@@ -221,7 +221,8 @@ test("a deleted user ID stays taken, but the email and phone are free", async ()
   await expect(maya.getByLabel("User ID")).toHaveAccessibleDescription(/This user ID is taken/);
   await maya.getByLabel("User ID").fill("maya-again");
   await maya.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(maya.getByTestId("recovery-code")).toBeVisible();
+  await saveRecoveryCode(maya);
+  await expect(maya.getByText("Your account is ready.")).toBeVisible();
   // Searched for in the whole database, because nothing of the deleted account may stay.
   saveState({
     deletedUsername: MAYA.username,

@@ -21,7 +21,10 @@ test("an account from before the change works and can add its details @migrated"
   await file.getByRole("button", { name: "Download" }).click();
   expect(await (await waiting).failure()).toBeNull();
 
+  // This account had to type parts of its code, so the code counts as saved.
+  await expect(page.getByRole("region", { name: "Reminder" })).toHaveCount(0);
   await page.getByRole("link", { name: "Add them on the Account page" }).click();
+  await expect(page.getByText("You saved your code")).toBeVisible();
   await expect(page.getByText("Not added yet")).toHaveCount(3);
   await page.getByLabel("First name").fill("Alice");
   await page.getByLabel("Last name").fill("Example");

@@ -1,10 +1,16 @@
 // The browser demo, served like GitHub Pages does it: in a folder, and without security headers.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 
-import { detailsOf, fillSignUp, typeRecoveryCode } from "./helpers";
+import {
+  checkAccessibility,
+  detailsOf,
+  fillSignUp,
+  saveRecoveryCode,
+  SKIP_WARNING,
+  skipRecoveryCode,
+} from "./helpers";
 
 const BASE = "/securecloud-guardian";
 const NOTE =
@@ -68,7 +74,7 @@ async function createAccount(page: Page, name: string): Promise<string> {
   await page.goto(`${BASE}/signup`);
   await fillSignUp(page, name, PASSWORD);
   await page.getByRole("button", { name: "Continue" }).click();
-  const code = await typeRecoveryCode(page, "Create the account");
+  const code = await saveRecoveryCode(page);
   await expect(page.getByText("Your account is ready. Log in to start.")).toBeVisible();
   return code;
 }
@@ -102,12 +108,6 @@ async function download(page: Page, name: string): Promise<string> {
   ]);
   expect(saved.suggestedFilename()).toBe(name);
   return readFileSync(await saved.path(), "utf8");
-}
-
-async function checkAccessibility(page: Page, what: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const found = violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.html).join(" | ")}`);
-  expect(found, what).toEqual([]);
 }
 
 /** Everything that this page has stored in the browser, as text. */
@@ -236,10 +236,52 @@ test("the recovery code opens the account again", async ({ page }) => {
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("New password").fill("Eight-Green-boats-8");
   await page.getByRole("button", { name: "Continue" }).click();
-  await typeRecoveryCode(page, "Save the new password");
+  await saveRecoveryCode(page);
   await expect(page.getByText("Your new password is saved. Log in with it.")).toBeVisible();
   await logIn(page, "maya", "Eight-Green-boats-8");
   expect(await download(page, "kept.txt")).toBe("still here");
+});
+
+test("a skipped recovery code brings a reminder until a new code is saved", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto(`${BASE}/signup`);
+  await fillSignUp(page, "maya", PASSWORD);
+  await page.getByRole("button", { name: "Continue" }).click();
+  const skipped = await skipRecoveryCode(page);
+  await expect(page.getByText("Your account is ready. Log in to start.")).toBeVisible();
+  const reminder = page.getByRole("region", { name: "Reminder" });
+  await logIn(page);
+  await reminder.getByRole("button", { name: "Not now" }).click();
+  await expect(reminder).toHaveCount(0);
+  await logOut(page);
+  await logIn(page);
+  await reminder.getByRole("link", { name: "Create one on the Account page" }).click();
+  await expect(page.getByText("You skipped it")).toBeVisible();
+  await expect(page.getByText(SKIP_WARNING)).toBeVisible();
+  await page.getByRole("button", { name: "Create a new code" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Current password").fill(PASSWORD);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  const code = await saveRecoveryCode(page);
+  await expect(page.getByText("You saved your code")).toBeVisible();
+  await openPage(page, "My files");
+  await expect(reminder).toHaveCount(0);
+
+  await page.goto(`${BASE}/recover`);
+  for (const [typed, reply] of [
+    [skipped, page.getByText("The user ID or recovery code is wrong")],
+    [code, page.getByRole("heading", { name: "Choose a new password" })],
+  ] as const) {
+    await page.getByLabel("User ID").fill("maya");
+    await page.getByLabel("Recovery code").fill(typed);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(reply).toBeVisible();
+  }
+  await page.getByLabel("New password").fill("Eight-Green-boats-8");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Save your new recovery code" })).toBeFocused();
+  // The page is closed here, so the old password still works.
+  await logIn(page);
 });
 
 test("two accounts in one browser share a file", async ({ page }) => {
@@ -316,7 +358,7 @@ test("the demo admin cannot be changed, and can invite an admin", async ({ page 
   test.setTimeout(40_000);
   await logInAsAdmin(page);
   await openPage(page, "Account");
-  await expect(page.getByText("This account is the same for every visitor of the demo")).toHaveCount(4);
+  await expect(page.getByText("This account is the same for every visitor of the demo")).toHaveCount(5);
   await expect(page.locator("main input")).toHaveCount(0);
   await openPage(page, "Invites");
   await page.getByRole("button", { name: "Invite an admin" }).click();
@@ -329,7 +371,7 @@ test("the demo admin cannot be changed, and can invite an admin", async ({ page 
   await page.getByLabel("Invite code").fill(invite);
   await fillSignUp(page, "ada", PASSWORD);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await typeRecoveryCode(page, "Create the account");
+  await saveRecoveryCode(page);
   await typeLogin(page, "ada", PASSWORD);
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await openPage(page, "Users");
@@ -501,7 +543,13 @@ for (const [size, viewport] of [["a phone", PHONE], ["a desktop", { width: 1280,
         await expect(page.getByText(NOTE), path).toBeVisible();
         await check(path);
       }
-      await createAccount(page, "maya");
+      await page.goto(`${BASE}/signup`);
+      await fillSignUp(page, "maya", PASSWORD);
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByTestId("recovery-code")).toBeVisible();
+      await check("recovery code");
+      await skipRecoveryCode(page);
+      await expect(page.getByText("Your account is ready. Log in to start.")).toBeVisible();
       for (const [name, pages] of Object.entries(PAGES)) {
         await logIn(page, name, name === "admin" ? ADMIN.password : PASSWORD);
         for (const title of pages) {

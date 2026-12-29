@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { detailsOf, fillSignUp, readState, saveState, typeRecoveryCode } from "./helpers";
+import { detailsOf, fillSignUp, readState, saveRecoveryCode, saveState } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -146,7 +146,7 @@ test("another admin needs the password of an admin and a code that works once", 
       await expect(page.getByLabel("Invite code")).toHaveAccessibleDescription(/wrong, used or too old/);
       break;
     }
-    await typeRecoveryCode(page, "Create the account");
+    await saveRecoveryCode(page);
     await expect(page.getByText("Your account is ready.")).toBeVisible();
     await logIn(page, name, PASSWORD, "Overview");
     // The new admin has no way to files either.

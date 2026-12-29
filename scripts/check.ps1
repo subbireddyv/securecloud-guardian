@@ -56,7 +56,7 @@ try {
 
     Invoke-Setup { Invoke-Compose up -d --wait @app }
     $env:ADMIN_INVITE = Invoke-Compose exec -T backend python -m app.cli invite-admin | Select-Object -Last 1
-    Invoke-Check "browser: full flow" { Invoke-Compose run --rm --no-deps browser-check npx playwright test csp flow folders limit motion pages personal roles story --grep-invert "@" }
+    Invoke-Check "browser: full flow" { Invoke-Compose run --rm --no-deps browser-check npx playwright test csp flow folders limit motion pages personal recovery roles story --grep-invert "@" }
 
     Invoke-Setup { Invoke-Compose stop node2 }
     Invoke-BrowserTest "browser: one node down" "one-down"

@@ -1,6 +1,6 @@
 import asyncio
 from collections import Counter
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from uuid import UUID
@@ -9,6 +9,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.config import NODE_NAMES, Settings
+from app.messages import LoginKind
 from app.nodes import Nodes
 from app.opaque import OpaqueClient
 from app.single_use import SingleUseStore
@@ -28,14 +29,16 @@ class LoginAttempt:
 @dataclass(frozen=True)
 class RecoveryAttempt:
     user_id: UUID
-    username: str
+    names: Mapping[LoginKind, str] = field(repr=False)
     proof_hash: bytes = field(repr=False)
 
 
 @dataclass(frozen=True)
 class SignUpAttempt:
     user_id: UUID
-    username: str
+    names: Mapping[LoginKind, str] = field(repr=False)
+    first_name: str = field(repr=False)
+    last_name: str = field(repr=False)
     role: str
     invite_hash: bytes | None = field(repr=False)
 
@@ -44,6 +47,7 @@ class SignUpAttempt:
 class PasswordChange:
     user_id: UUID
     record: str = field(repr=False)
+    names: Mapping[LoginKind, str] = field(repr=False)
 
 
 class Services:
@@ -61,6 +65,10 @@ class Services:
         )
         self.sign_ups = SingleUseStore[SignUpAttempt](settings.sign_up_state_seconds, MAX_WAITING)
         self.password_changes = SingleUseStore[PasswordChange](
+            settings.login_state_seconds, MAX_WAITING
+        )
+        # The new email address or phone number of somebody who has proved the password.
+        self.contact_changes = SingleUseStore[PasswordChange](
             settings.login_state_seconds, MAX_WAITING
         )
         self.recoveries = SingleUseStore[RecoveryAttempt](

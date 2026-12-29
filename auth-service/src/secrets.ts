@@ -51,6 +51,13 @@ export async function planSecrets(): Promise<SecretFile[]> {
       addedLater,
     },
   );
+  files.push({
+    volume: "backend",
+    name: "deleted_name_key",
+    value: newToken(),
+    reader: READER.backend,
+    addedLater: "deleted names",
+  });
   for (const node of NODE_NAMES) {
     const value = newToken();
     files.push({ volume: node, name: "node_token", value, reader: READER.node });

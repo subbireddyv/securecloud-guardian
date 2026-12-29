@@ -103,6 +103,8 @@ services:
 
   db:
     image: &postgres postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    # Terse errors do not repeat a value, such as an email address, in the log.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     networks: [database, activity]
     environment:
       POSTGRES_PASSWORD_FILE: /secrets/admin_password

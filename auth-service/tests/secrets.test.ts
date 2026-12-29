@@ -30,6 +30,7 @@ test("each service gets only the secrets it needs", async () => {
   assert.deepEqual(await readdir(join(root, "activity")), ["activity_password"]);
   assert.deepEqual((await readdir(join(root, "backend"))).sort(), [
     "app_password",
+    "deleted_name_key",
     ...NODE_NAMES.map((name) => `${name}_token`),
   ]);
   for (const name of NODE_NAMES) {
@@ -76,6 +77,17 @@ test("an installation without the activity service gets only its secrets", async
   assert.equal(await createSecrets(root), "added");
   assert.equal(await read("db/app_password"), before);
   assert.equal(await read("db/activity_password"), await read("activity/activity_password"));
+});
+
+test("an installation from before accounts could be deleted gets only the new key", async () => {
+  await createSecrets(root);
+  await rm(join(root, "backend/deleted_name_key"));
+  const before = await read("backend/app_password");
+  assert.equal(await createSecrets(root), "added");
+  assert.equal(await read("backend/app_password"), before);
+  const key = await read("backend/deleted_name_key");
+  assert.equal(await createSecrets(root), "kept");
+  assert.equal(await read("backend/deleted_name_key"), key);
 });
 
 test("stops if only one of the two activity secrets is missing", async () => {

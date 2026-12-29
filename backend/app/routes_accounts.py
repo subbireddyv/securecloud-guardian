@@ -24,11 +24,11 @@ from app.errors import ApiError
 from app.messages import (
     EncryptedRecord,
     KnownKeysRecord,
+    LoginName,
     Message,
     OpaqueText,
     Share,
     Token,
-    Username,
 )
 from app.opaque import OpaqueRefusedError
 from app.registration import find_active_user
@@ -41,7 +41,7 @@ COOKIE_PATH = "/api"
 
 
 class LoginStart(Message):
-    username: Username
+    login_name: LoginName
     login_request: OpaqueText
 
 
@@ -52,10 +52,10 @@ class LoginStarted(Message):
 
 @router.post("/login/start", dependencies=[Depends(limited("login"))])
 async def start_login(body: LoginStart, services: ServicesDep) -> LoginStarted:
-    user = await find_active_user(services, body.username)
+    user = await find_active_user(services, body.login_name)
     record = user.opaque_record if user else None
     try:
-        started = await services.opaque.start_login(body.username, record, body.login_request)
+        started = await services.opaque.start_login(body.login_name, record, body.login_request)
     except OpaqueRefusedError:
         raise ApiError(400, "bad_request") from None
     attempt = LoginAttempt(started.state, user.id if user else None, record)
@@ -101,8 +101,9 @@ async def finish_login(body: LoginFinish, services: ServicesDep, response: Respo
         user = (
             await connection.execute(
                 text("""
-                    SELECT * FROM users
-                    WHERE id = :id AND state = 'active' AND opaque_record = :record
+                    SELECT u.*, l.encrypted_share1
+                    FROM users u JOIN login_names l ON l.user_id = u.id
+                    WHERE u.id = :id AND u.state = 'active' AND l.opaque_record = :record
                     FOR SHARE
                 """),
                 {"id": attempt.user_id, "record": attempt.record},
@@ -154,6 +155,11 @@ async def log_out(
 
 class Account(Message):
     user_id: UUID
+    # Empty for an account from before these details existed.
+    first_name: str | None
+    last_name: str | None
+    email: str | None
+    phone: str | None
     created_at: datetime
     used_bytes: int
     limit_bytes: int
@@ -166,11 +172,17 @@ async def read_account(user: CurrentUser, services: ServicesDep) -> Account:
         row = (
             await connection.execute(
                 text("""
-                    SELECT u.id AS user_id, u.created_at,
+                    SELECT u.id AS user_id, u.created_at, d.first_name, d.last_name,
+                        (SELECT name FROM login_names
+                         WHERE user_id = u.id AND kind = 'email') AS email,
+                        (SELECT name FROM login_names
+                         WHERE user_id = u.id AND kind = 'phone') AS phone,
                         coalesce(u.storage_limit, s.user_storage_limit) AS limit_bytes,
                         (SELECT coalesce(sum(f.stored_size), 0) FROM files f
                          WHERE f.owner_id = u.id AND f.state <> 'deleting')::bigint AS used_bytes
-                    FROM users u CROSS JOIN app_settings s WHERE u.id = :id
+                    FROM users u CROSS JOIN app_settings s
+                    LEFT JOIN user_details d ON d.user_id = u.id
+                    WHERE u.id = :id
                 """),
                 {"id": user.id},
             )

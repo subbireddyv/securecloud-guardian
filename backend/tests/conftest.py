@@ -103,16 +103,21 @@ async def new_person(app: FastAPI, services: Services) -> AsyncIterator[NewPerso
     """Creates a logged-in user directly in the database."""
     async with AsyncExitStack() as stack:
 
-        async def create(role: Role, state: str = "active", proof_hash: bytes = b"") -> Person:
+        async def create(
+            role: Role,
+            state: str = "active",
+            proof_hash: bytes = b"",
+            contact: dict[str, str] | None = None,
+        ) -> Person:
             user_id, token = uuid4(), secrets.token_urlsafe(32)
             username = f"{role}-{user_id.hex[:12]}"
             async with services.engine.begin() as connection:
                 await connection.execute(
                     text("""
-                        INSERT INTO users (id, username, role, state, opaque_record, public_key,
-                            encrypted_private_key, encrypted_share1, share2, recovery_proof_hash)
-                        VALUES (:id, :username, :role, :state, 'record', :public_key,
-                            :record, :record, :share, :proof_hash)
+                        INSERT INTO users (id, username, role, state, public_key,
+                            encrypted_private_key, share2, recovery_proof_hash)
+                        VALUES (:id, :username, :role, :state, :public_key,
+                            :record, :share, :proof_hash)
                     """),
                     {
                         "id": user_id,
@@ -125,6 +130,21 @@ async def new_person(app: FastAPI, services: Services) -> AsyncIterator[NewPerso
                         "proof_hash": proof_hash or os.urandom(32),
                     },
                 )
+                names = {"username": username, **(contact or {})}
+                for kind, name in names.items():
+                    await connection.execute(
+                        text("""
+                            INSERT INTO login_names
+                            VALUES (:name, :kind, :user_id, :record, :share1)
+                        """),
+                        {
+                            "name": name,
+                            "kind": kind,
+                            "user_id": user_id,
+                            "record": f"{kind} record",
+                            "share1": os.urandom(40),
+                        },
+                    )
                 await connection.execute(
                     text("INSERT INTO sessions VALUES (:token, :user_id, now() + :lifetime)"),
                     {
@@ -216,9 +236,28 @@ def new_name() -> str:
     return f"user-{uuid4().hex[:12]}"
 
 
+def new_contact() -> dict[str, str]:
+    number = uuid4().int % 10**10
+    return {"email": f"{uuid4().hex[:12]}@example.com", "phone": f"+1{number:010d}"}
+
+
+def requests_for(*kinds: str) -> dict[str, str]:
+    return dict.fromkeys(kinds, "request")
+
+
+def logins_for(*kinds: str) -> dict[str, dict[str, str]]:
+    return {
+        kind: {
+            "registrationRecord": f"new {kind} record",
+            "encryptedShare1": encode(os.urandom(62)),
+        }
+        for kind in kinds
+    }
+
+
 async def log_in(client: httpx.AsyncClient, username: str, answer: str = "right") -> httpx.Response:
     started = await client.post(
-        "/api/login/start", json={"username": username, "loginRequest": "request"}
+        "/api/login/start", json={"loginName": username, "loginRequest": "request"}
     )
     assert started.status_code == 200
     login_id = started.json()["loginId"]

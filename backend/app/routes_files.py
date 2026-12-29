@@ -52,6 +52,11 @@ async def start_upload(
     started = UploadStarted(upload_id=uuid4(), file_id=uuid4())
     stored_size = encrypted_size(body.size)
     async with services.engine.begin() as connection:
+        # Waits for a deletion of this account, so no file is left without an owner.
+        if not await connection.scalar(
+            text("SELECT 1 FROM users WHERE id = :id FOR SHARE"), {"id": sender.id}
+        ):
+            raise ApiError(401, "login_required")
         # The lock makes uploads start one after the other, so two of them cannot both take
         # the last free space.
         limits = await read_settings(connection, lock=True)

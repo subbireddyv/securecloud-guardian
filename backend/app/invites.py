@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -9,7 +9,9 @@ from app.audit import audit
 from app.services import Services
 
 
-async def create_invite(services: Services, role: Role, actor: UUID | None) -> tuple[str, datetime]:
+async def create_invite(
+    services: Services, role: Role, actor: UUID | None, lifetime: timedelta | None = None
+) -> tuple[str, datetime]:
     token = secrets.token_urlsafe(32)
     user_id = uuid4()
     async with services.engine.begin() as connection:
@@ -23,7 +25,7 @@ async def create_invite(services: Services, role: Role, actor: UUID | None) -> t
                 "token": hash_token(token),
                 "user_id": user_id,
                 "role": role,
-                "lifetime": services.settings.invite_lifetime,
+                "lifetime": lifetime or services.settings.invite_lifetime,
             },
         )
         details: dict[str, str | int] = {"role": role}

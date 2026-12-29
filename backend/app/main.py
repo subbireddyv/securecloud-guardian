@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from app import (
     routes_accounts,
     routes_admin,
+    routes_details,
     routes_files,
     routes_passwords,
     routes_signup,
@@ -99,6 +100,7 @@ def create_app(settings: Settings) -> FastAPI:
     for module in (
         routes_accounts,
         routes_admin,
+        routes_details,
         routes_files,
         routes_passwords,
         routes_signup,

@@ -11,22 +11,31 @@ from sqlalchemy import text
 from app.cleanup import clean_up
 from app.messages import encode, normalize_username
 from app.services import Services
-from tests.conftest import PROOF, NewPerson, Person, entries, log_in, new_name
+from tests.conftest import (
+    PROOF,
+    NewPerson,
+    Person,
+    entries,
+    log_in,
+    logins_for,
+    new_contact,
+    new_name,
+    requests_for,
+)
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("fake_opaque")]
 
 
-def new_records(proof: bytes) -> dict[str, str]:
+def new_records(proof: bytes, *kinds: str) -> dict[str, Any]:
     return {
-        "registrationRecord": "new record",
-        "encryptedShare1": encode(os.urandom(62)),
+        "logins": logins_for("username", *kinds),
         "share2": encode(os.urandom(33)),
         "recoveryProofHash": encode(hashlib.sha256(proof).digest()),
     }
 
 
 async def recovery_token(client: httpx.AsyncClient, person: Person) -> str:
-    body = {"username": person.username, "recoveryProof": encode(PROOF)}
+    body = {"loginName": person.username, "recoveryProof": encode(PROOF)}
     reply = await client.post("/api/recovery/start", json=body)
     assert reply.status_code == 200, reply.text
     token: str = reply.json()["recoveryToken"]
@@ -41,7 +50,7 @@ async def person(new_person: NewPerson) -> Person:
 async def test_a_login_works_once_even_at_the_same_moment(
     anyone: httpx.AsyncClient, person: Person
 ) -> None:
-    start = {"username": person.username, "loginRequest": "request"}
+    start = {"loginName": person.username, "loginRequest": "request"}
     login_id = (await anyone.post("/api/login/start", json=start)).json()["loginId"]
     body = {"loginId": login_id, "loginFinish": "right"}
     replies = await asyncio.gather(*(anyone.post("/api/login/finish", json=body) for _ in range(5)))
@@ -51,7 +60,7 @@ async def test_a_login_works_once_even_at_the_same_moment(
 async def test_a_failed_login_also_uses_up_the_state(
     anyone: httpx.AsyncClient, person: Person
 ) -> None:
-    start = {"username": person.username, "loginRequest": "request"}
+    start = {"loginName": person.username, "loginRequest": "request"}
     login_id = (await anyone.post("/api/login/start", json=start)).json()["loginId"]
     for answer in ("wrong", "right"):
         body = {"loginId": login_id, "loginFinish": answer}
@@ -68,6 +77,11 @@ async def test_every_failed_login_looks_the_same(
         await log_in(anyone, new_name()),
         await log_in(anyone, disabled.username),
         await log_in(anyone, pending.username),
+        await log_in(anyone, "nobody@example.com"),
+        await log_in(anyone, "+12025550199"),
+        await log_in(anyone, "+"),
+        await log_in(anyone, "a name that is \n not possible"),
+        await log_in(anyone, person.username + "@example.com", "wrong"),
     ]
     assert {(reply.status_code, reply.text) for reply in replies} == {
         (401, '{"detail":"login_failed"}')
@@ -100,7 +114,7 @@ async def test_a_login_that_stops_halfway_is_recorded_as_failed(
     # A browser notices a wrong password before the last step, and an attacker would stop there.
     await clean_up(services)
     monkeypatch.setattr(services.logins, "_lifetime", 0)
-    start = {"username": person.username, "loginRequest": "request"}
+    start = {"loginName": person.username, "loginRequest": "request"}
     assert (await anyone.post("/api/login/start", json=start)).status_code == 200
     assert await entries(services, person.id) == []
     await clean_up(services)
@@ -111,7 +125,7 @@ async def test_a_login_that_stops_halfway_is_recorded_as_failed(
 async def test_a_user_disabled_during_the_login_gets_no_session(
     anyone: httpx.AsyncClient, person: Person, new_person: NewPerson
 ) -> None:
-    start = {"username": person.username, "loginRequest": "request"}
+    start = {"loginName": person.username, "loginRequest": "request"}
     login_id = (await anyone.post("/api/login/start", json=start)).json()["loginId"]
     admin = await new_person("admin")
     assert (await admin.client.post(f"/api/users/{person.id}/disable")).status_code == 204
@@ -122,10 +136,9 @@ async def test_a_user_disabled_during_the_login_gets_no_session(
 async def test_an_old_password_does_not_work_if_a_recovery_ends_during_the_login(
     anyone: httpx.AsyncClient, person: Person
 ) -> None:
-    start = {"username": person.username, "loginRequest": "request"}
+    start = {"loginName": person.username, "loginRequest": "request"}
     login_id = (await anyone.post("/api/login/start", json=start)).json()["loginId"]
-    records = {**new_records(os.urandom(32)), "registrationRecord": "new-record"}
-    body = {"recoveryToken": await recovery_token(anyone, person), **records}
+    body = {"recoveryToken": await recovery_token(anyone, person), **new_records(os.urandom(32))}
     assert (await anyone.post("/api/recovery/finish", json=body)).status_code == 204
     finish = {"loginId": login_id, "loginFinish": "right"}
     assert (await anyone.post("/api/login/finish", json=finish)).status_code == 401
@@ -160,14 +173,14 @@ async def test_recovery_replaces_the_records_and_ends_sessions(
     services: Services, anyone: httpx.AsyncClient, person: Person
 ) -> None:
     token = await recovery_token(anyone, person)
-    new_password = {"recoveryToken": token, "registrationRequest": "request"}
+    new_password = {"recoveryToken": token, "registrationRequests": requests_for("username")}
     assert (await anyone.post("/api/recovery/password", json=new_password)).status_code == 200
     assert (await person.client.get("/api/files")).status_code == 200
 
     body = {"recoveryToken": token, **new_records(b"n" * 32)}
     assert (await anyone.post("/api/recovery/finish", json=body)).status_code == 204
     assert (await person.client.get("/api/files")).status_code == 401
-    old = {"username": person.username, "recoveryProof": encode(PROOF)}
+    old = {"loginName": person.username, "recoveryProof": encode(PROOF)}
     assert (await anyone.post("/api/recovery/start", json=old)).status_code == 401
     assert await entries(services, person.id) == [
         "recovery.started",
@@ -198,12 +211,12 @@ async def test_a_recovery_token_is_gone_after_use(
     token = await recovery_token(anyone, person)
     body = {"recoveryToken": token, **new_records(os.urandom(32))}
     assert (await anyone.post("/api/recovery/finish", json=body)).status_code == 204
-    again = {"recoveryToken": token, "registrationRequest": "request"}
+    again = {"recoveryToken": token, "registrationRequests": requests_for("username")}
     assert (await anyone.post("/api/recovery/password", json=again)).status_code == 401
 
 
 async def start_login(client: httpx.AsyncClient, username: str) -> str:
-    body = {"username": username, "loginRequest": "request"}
+    body = {"loginName": username, "loginRequest": "request"}
     login_id: str = (await client.post("/api/login/start", json=body)).json()["loginId"]
     return login_id
 
@@ -214,7 +227,7 @@ async def start_password_change(
     body = {
         "loginId": login_id or await start_login(person.client, person.username),
         "loginFinish": answer,
-        "registrationRequest": "request",
+        "registrationRequests": requests_for("username"),
     }
     return await person.client.post("/api/password/start", json=body)
 
@@ -230,8 +243,7 @@ async def test_a_password_change_ends_the_other_sessions(
     started = (await start_password_change(person)).json()
     finish = {
         "changeToken": started["changeToken"],
-        "registrationRecord": "new record",
-        "encryptedShare1": encode(os.urandom(62)),
+        "logins": logins_for("username"),
     }
     assert (await person.client.post("/api/password/finish", json=finish)).status_code == 204
     assert (await person.client.post("/api/password/finish", json=finish)).status_code == 403
@@ -259,8 +271,7 @@ async def test_a_password_change_needs_the_current_password_of_the_same_user(
     token = (await start_password_change(person)).json()["changeToken"]
     finish = {
         "changeToken": token,
-        "registrationRecord": "new record",
-        "encryptedShare1": encode(os.urandom(62)),
+        "logins": logins_for("username"),
     }
     assert (await other.client.post("/api/password/finish", json=finish)).status_code == 403
 
@@ -294,7 +305,7 @@ async def test_every_failed_recovery_looks_the_same(
     ]
     replies = [
         await anyone.post(
-            "/api/recovery/start", json={"username": name, "recoveryProof": encode(proof)}
+            "/api/recovery/start", json={"loginName": name, "recoveryProof": encode(proof)}
         )
         for name, proof in attempts
     ]
@@ -311,3 +322,30 @@ def test_usernames_that_are_not_allowed(name: str) -> None:
 
 def test_usernames_are_normalized() -> None:
     assert normalize_username("  Alice.B-1_x ") == "alice.b-1_x"
+
+
+async def test_a_new_password_covers_every_name(
+    services: Services, anyone: httpx.AsyncClient, new_person: NewPerson
+) -> None:
+    contact = new_contact()
+    person = await new_person("user", "active", hashlib.sha256(PROOF).digest(), contact)
+    body = {"loginName": contact["email"], "recoveryProof": encode(PROOF)}
+    started = (await anyone.post("/api/recovery/start", json=body)).json()
+    assert sorted(started["loginKinds"]) == ["email", "phone", "username"]
+    assert started["username"] == person.username
+    assert contact["phone"] not in str(started)
+
+    token = started["recoveryToken"]
+    partly = {"recoveryToken": token, "registrationRequests": requests_for("username", "email")}
+    assert (await anyone.post("/api/recovery/password", json=partly)).status_code == 400
+    # A name that keeps its old password must never be left behind.
+    left = {"recoveryToken": token, **new_records(b"n" * 32, "email")}
+    assert (await anyone.post("/api/recovery/finish", json=left)).status_code == 401
+    token = await recovery_token(anyone, person)
+    every = {"recoveryToken": token, **new_records(b"n" * 32, "email", "phone")}
+    assert (await anyone.post("/api/recovery/finish", json=every)).status_code == 204
+    async with services.engine.connect() as connection:
+        records = await connection.scalars(
+            text("SELECT opaque_record FROM login_names WHERE user_id = :id"), {"id": person.id}
+        )
+        assert set(records) == {"new username record", "new email record", "new phone record"}

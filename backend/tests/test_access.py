@@ -31,6 +31,10 @@ EVERYONE: set[Role] = {"admin", "user"}
 PROTECTED: dict[str, set[Role]] = {
     "POST /api/logout": EVERYONE,
     "GET /api/account": EVERYONE,
+    "PUT /api/account/name": EVERYONE,
+    "POST /api/account/contact/start": EVERYONE,
+    "POST /api/account/contact/finish": EVERYONE,
+    "POST /api/account/delete": EVERYONE,
     "POST /api/password/start": EVERYONE,
     "POST /api/password/finish": EVERYONE,
     "GET /api/known-keys": {"user"},
@@ -179,6 +183,6 @@ async def test_replies_are_never_cached(new_person: NewPerson) -> None:
 
 
 async def test_a_bad_request_does_not_repeat_the_input(anyone: httpx.AsyncClient) -> None:
-    body = {"username": "alice", "recoveryProof": "secret-value"}
+    body = {"loginName": "alice", "recoveryProof": "secret-value"}
     reply = await anyone.post("/api/recovery/start", json=body)
     assert (reply.status_code, reply.json()) == (422, {"detail": "bad_request"})

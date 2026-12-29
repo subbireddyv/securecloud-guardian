@@ -4,7 +4,7 @@ try {
   const result = await createSecrets("/out");
   const messages = {
     created: "Secrets created.",
-    added: "Secrets for a new service added.",
+    added: "Secrets of a newer version added.",
     kept: "Secrets already exist.",
   };
   console.log(messages[result]);

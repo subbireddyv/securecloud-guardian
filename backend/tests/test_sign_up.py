@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import os
 from datetime import timedelta
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -12,27 +13,47 @@ from app.cleanup import clean_up
 from app.invites import create_invite
 from app.messages import encode
 from app.services import Services
-from tests.conftest import PROOF, NewPerson, entries, log_in, new_name
+from tests.conftest import (
+    PROOF,
+    NewPerson,
+    entries,
+    log_in,
+    logins_for,
+    new_contact,
+    new_name,
+    requests_for,
+)
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("fake_opaque")]
 
 
 async def start(
-    client: httpx.AsyncClient, username: str, invite: str | None = None
+    client: httpx.AsyncClient,
+    username: str,
+    invite: str | None = None,
+    contact: dict[str, str] | None = None,
 ) -> httpx.Response:
-    body = {"username": username, "registrationRequest": "request"}
+    contact = new_contact() if contact is None else contact
+    body: dict[str, Any] = {
+        "username": username,
+        "firstName": "Maya",
+        "lastName": "Example",
+        **contact,
+        "registrationRequests": requests_for("username", *contact),
+    }
     if invite:
         body["inviteToken"] = invite
     return await client.post("/api/signup/start", json=body)
 
 
-async def finish(client: httpx.AsyncClient, token: str) -> httpx.Response:
+async def finish(
+    client: httpx.AsyncClient, token: str, kinds: tuple[str, ...] = ("username", "email", "phone")
+) -> httpx.Response:
     body = {
         "signUpToken": token,
-        "registrationRecord": "record",
+        "logins": logins_for(*kinds),
         "publicKey": encode(os.urandom(65)),
         "encryptedPrivateKey": encode(os.urandom(100)),
-        "encryptedShare1": encode(os.urandom(62)),
         "share2": encode(os.urandom(33)),
         "recoveryProofHash": encode(hashlib.sha256(PROOF).digest()),
     }
@@ -92,7 +113,15 @@ async def test_sign_up_without_an_invite(services: Services, anyone: httpx.Async
 
 @pytest.mark.parametrize("extra", [{"role": "admin"}, {"userId": "x"}, {"inviteToken": "x" * 43}])
 async def test_nobody_can_ask_for_a_role(anyone: httpx.AsyncClient, extra: dict[str, str]) -> None:
-    body = {"username": new_name(), "registrationRequest": "request", **extra}
+    contact = new_contact()
+    body = {
+        "username": new_name(),
+        "firstName": "Maya",
+        "lastName": "Example",
+        **contact,
+        "registrationRequests": requests_for("username", *contact),
+        **extra,
+    }
     reply = await anyone.post("/api/signup/start", json=body)
     assert reply.status_code == (403 if "inviteToken" in extra else 422)
 
@@ -212,3 +241,93 @@ async def test_accounts_that_were_not_activated_are_removed(
         await clean_up(services)
         async with services.engine.connect() as connection:
             assert await connection.scalar(count, {"username": username}) == expected
+
+
+async def test_every_name_logs_in_to_the_same_account(anyone: httpx.AsyncClient) -> None:
+    username, contact = new_name(), new_contact()
+    started = (await start(anyone, username, contact=contact)).json()
+    assert started["registrationResponses"].keys() == {"username", "email", "phone"}
+    assert (await finish(anyone, started["signUpToken"])).status_code == 204
+    for name in (username, contact["email"], contact["phone"]):
+        assert (await log_in(anyone, name)).status_code == 401
+    assert await activate(anyone, username) == 204
+    spaced = f"{contact['phone'][:2]} ({contact['phone'][2:5]}) {contact['phone'][5:]}"
+    shares = set()
+    for name in (username, contact["email"].upper(), contact["phone"], spaced):
+        reply = await log_in(anyone, name)
+        assert (reply.status_code, reply.json()["userId"]) == (200, started["userId"])
+        assert reply.json()["username"] == username
+        shares.add(reply.json()["encryptedShare1"])
+    # Each name has a record of its own, and a login returns only the share of that record.
+    assert len(shares) == 3
+
+
+@pytest.mark.parametrize("kind", ["username", "email", "phone"])
+async def test_duplicate_details_are_refused(
+    services: Services, anyone: httpx.AsyncClient, kind: str
+) -> None:
+    names = {"username": new_name(), **new_contact()}
+    contact = {key: value for key, value in names.items() if key != "username"}
+    late = {"username": new_name(), **new_contact(), kind: names[kind]}
+    late_contact = {key: value for key, value in late.items() if key != "username"}
+    early = (await start(anyone, late["username"], contact=late_contact)).json()["signUpToken"]
+    first = (await start(anyone, names["username"], contact=contact)).json()["signUpToken"]
+    assert (await finish(anyone, first)).status_code == 204
+    refused = await start(anyone, late["username"], contact=late_contact)
+    assert (refused.status_code, refused.json()) == (409, {"detail": f"{kind}_taken"})
+    # The other person began before the name was taken, and nothing of that sign-up is kept.
+    refused = await finish(anyone, early)
+    assert (refused.status_code, refused.json()) == (409, {"detail": f"{kind}_taken"})
+    async with services.engine.connect() as connection:
+        found = await connection.scalar(
+            text("SELECT count(*) FROM login_names WHERE name = ANY (:names)"),
+            {"names": [name for key, name in late.items() if key != kind]},
+        )
+    assert found == 0
+
+
+async def test_only_an_admin_can_leave_out_email_and_phone(
+    services: Services, anyone: httpx.AsyncClient
+) -> None:
+    for contact in ({}, {"email": new_contact()["email"]}, {"phone": new_contact()["phone"]}):
+        reply = await start(anyone, new_name(), contact=contact)
+        assert (reply.status_code, reply.json()) == (400, {"detail": "contact_needed"})
+    invite, _ = await create_invite(services, "admin", None)
+    token = (await start(anyone, new_name(), invite, {})).json()["signUpToken"]
+    assert (await finish(anyone, token)).status_code == 400
+    token = (await start(anyone, new_name(), invite, {})).json()["signUpToken"]
+    assert (await finish(anyone, token, ("username",))).status_code == 204
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("email", "maya"),
+        ("email", "maya@example"),
+        ("email", "ma ya@example.com"),
+        ("email", "maya@@example.com"),
+        ("email", "a" * 250 + "@example.com"),
+        ("phone", "2025550123"),
+        ("phone", "+0025550123"),
+        ("phone", "+1 202 call me"),
+        ("firstName", " "),
+        ("firstName", "Ma\u202eya"),
+        ("lastName", "x" * 61),
+        ("lastName", "a\nb"),
+        ("lastName", "123"),
+    ],
+)
+async def test_details_that_are_not_allowed(
+    anyone: httpx.AsyncClient, field: str, value: str
+) -> None:
+    body: dict[str, Any] = {
+        "username": new_name(),
+        "firstName": "Maya",
+        "lastName": "O'Neil-S\u00f8rensen",
+        **new_contact(),
+        "registrationRequests": requests_for("username", "email", "phone"),
+    }
+    assert (await anyone.post("/api/signup/start", json=body)).status_code == 200
+    body[field] = value
+    reply = await anyone.post("/api/signup/start", json=body)
+    assert (reply.status_code, reply.json()) == (422, {"detail": "bad_request"})

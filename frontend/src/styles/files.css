@@ -330,6 +330,7 @@
 }
 
 .drop-zone {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -365,9 +366,177 @@
   transform: translateY(-6px);
 }
 
-.drop-zone strong {
+.upload-menu {
+  position: relative;
+}
+
+.drop-zone .upload-menu {
+  position: static;
+  width: 100%;
+}
+
+.drop-button {
+  padding: 0.25rem;
+  font: inherit;
   font-size: 1.125rem;
   font-weight: 600;
+  line-height: 1.35;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.drop-button:disabled {
+  cursor: not-allowed;
+}
+
+/* The whole box is the button. */
+.drop-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+}
+
+.drop-button:focus-visible {
+  outline: none;
+}
+
+.drop-button:focus-visible::after {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.upload-choices {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: 13rem;
+  padding: 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  box-shadow: 0 20px 60px var(--glow);
+}
+
+.drop-zone .upload-choices {
+  inset: auto 0 1rem;
+  margin: 0 auto;
+}
+
+.upload-choices button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 0.625rem;
+  cursor: pointer;
+}
+
+.upload-choices button:hover {
+  background: var(--soft);
+}
+
+.batch {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.batch-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.batch-line .upload-name {
+  flex: 1;
+}
+
+.batch .problem {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.chosen-facts,
+.name-list {
+  display: grid;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.name-list {
+  gap: 0.25rem;
+}
+
+.name-list ul {
+  padding-left: 1.125rem;
+  list-style: disc;
+}
+
+.folder-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.875rem;
+}
+
+.folder-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.folder-path li {
+  overflow-wrap: anywhere;
+}
+
+.folder-path li + li::before {
+  content: "/" / "";
+  padding: 0 0.5rem;
+  color: var(--quiet);
+}
+
+.folder-path .link-button {
+  overflow-wrap: anywhere;
+}
+
+.type.is-folder {
+  font-size: 1rem;
+  color: var(--soft-ink);
+  background: var(--soft);
+}
+
+.folder-row .link-button {
+  padding: 0;
+  font-weight: 500;
+  text-align: left;
+}
+
+.file-place {
+  display: block;
+  color: var(--quiet);
+  overflow-wrap: anywhere;
+}
+
+.search-note {
+  margin-bottom: 0.5rem;
 }
 
 .drop-zone p {

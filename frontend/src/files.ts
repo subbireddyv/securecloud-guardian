@@ -71,7 +71,20 @@ export function useFiles(
       await refresh();
     });
 
-  return { files, account, listProblem, problems, downloads, refresh, download, remove };
+  const [deleting, setDeleting] = useState<{ done: number; total: number }>();
+
+  /** Deletes the files one after the other. A file that fails stays, with the reason next to it. */
+  const removeAll = async (all: ListedFile[]) => {
+    for (const [done, file] of all.entries()) {
+      if (session.closed.aborted) return;
+      setDeleting({ done, total: all.length });
+      await attempt(file, () => session.deleteFile(file.id));
+    }
+    setDeleting(undefined);
+    if (!session.closed.aborted) await refresh();
+  };
+
+  return { files, account, listProblem, problems, downloads, refresh, download, remove, removeAll, deleting };
 }
 
 export type FilesState = ReturnType<typeof useFiles>;

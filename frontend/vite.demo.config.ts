@@ -17,8 +17,6 @@ const REPLACED: Record<string, string> = {
 /** Small differences in the text and the file limit. */
 const CHANGED: Record<string, [from: string, to: string]> = {
   "src/crypto/fileFormat.ts": ["MAX_UPLOAD_SIZE = 400 * 1024 * 1024", "MAX_UPLOAD_SIZE = 5 * 1024 * 1024"],
-  "src/uploads.ts": ["The limit is 400 MB for each file.", "The limit in this demo is 5 MB for each file."],
-  "src/components/DropZone.tsx": ["Up to 400 MB each.", "Up to 5 MB each in this demo."],
   "src/pages/HomePage.tsx": [
     '<Link className="button is-plain" href="/signup">\n            Create an account\n          </Link>',
     "",

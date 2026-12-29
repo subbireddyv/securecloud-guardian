@@ -246,8 +246,9 @@ export async function logIn(loginName: string, password: string): Promise<Sessio
   );
   return new Session(account, {
     keyPair,
-    // The page keeps this key and not the master key.
+    // The page keeps these two keys and not the master key.
     knownKeysKey: await recordKey("known-keys", masterKey, userId),
+    folderKey: await recordKey("folder", masterKey, userId),
   });
 }
 

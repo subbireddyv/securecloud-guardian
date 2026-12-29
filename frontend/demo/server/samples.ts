@@ -26,9 +26,11 @@ export class SampleAccounts {
   async add(username: string, role: Role, ageDays: number, state: "active" | "disabled" = "active"): Promise<string> {
     const id = crypto.randomUUID();
     const { keyPair } = await createKeyPair();
+    const masterKey = createMasterKey();
     this.#keys.set(username, {
       keyPair,
-      knownKeysKey: await recordKey("known-keys", createMasterKey(), id),
+      knownKeysKey: await recordKey("known-keys", masterKey, id),
+      folderKey: await recordKey("folder", masterKey, id),
     });
     this.#server.database.users.set(id, {
       id,

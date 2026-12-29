@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import type { ListedFile } from "../api";
 import { plainName, realType } from "../fileName";
 import { count, formatDate, formatSize } from "../format";
+import type { Folder } from "../folders";
 import { fileSafety, NODES_TO_READ } from "../nodes";
 import { FileName } from "./FileName";
-import { CheckIcon, CrossIcon, WarningIcon } from "./icons";
+import { CheckIcon, CrossIcon, FolderIcon, WarningIcon } from "./icons";
 import { Skeleton } from "./Skeleton";
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableRowHeader } from "./Table";
 
@@ -50,8 +51,68 @@ function Pieces({ file, up }: { file: ListedFile; up: string[] | undefined }) {
   );
 }
 
+interface FolderRowProps {
+  folder: Folder;
+  onOpen: () => void;
+  onDelete: () => void;
+}
+
+function FolderRow({ folder: { name, files }, onOpen, onDelete }: FolderRowProps) {
+  const label = plainName(name);
+  const size = files.reduce((sum, file) => sum + (file.opened?.details.size ?? file.size), 0);
+  return (
+    <TableRow className="file-row folder-row">
+      <TableRowHeader>
+        <div className="file-title">
+          <span className="type is-folder">
+            <FolderIcon />
+          </span>
+          <div className="file-facts">
+            <button type="button" className="file-name link-button" onClick={onOpen}>
+              <FileName name={name} />
+              <span className="visually-hidden">, open the folder</span>
+            </button>
+            <small className="quiet">{count(files.length, "file")}</small>
+          </div>
+        </div>
+      </TableRowHeader>
+      <TableCell className="file-size">{formatSize(size)}</TableCell>
+      <TableCell className="file-access">Each file on its own</TableCell>
+      <TableCell className="file-pieces" />
+      <TableCell className="file-actions">
+        <div>
+          <button type="button" className="button is-soft" onClick={onOpen}>
+            Open<span className="visually-hidden"> {label}</span>
+          </button>
+          <button type="button" className="button is-plain" onClick={onDelete}>
+            Delete folder<span className="visually-hidden"> {label}</span>
+          </button>
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/** Where a found file is, because a search looks in all folders. */
+function Place({ file: { folder, folderLost } }: { file: ListedFile }) {
+  if (folderLost) return <small className="quiet">Its folder was damaged or changed.</small>;
+  if (!folder.length) return null;
+  return (
+    <small className="file-place">
+      In{" "}
+      {folder.map((name, depth) => (
+        <Fragment key={depth}>
+          {depth > 0 && " / "}
+          <FileName name={name} />
+        </Fragment>
+      ))}
+    </small>
+  );
+}
+
 interface FileRowProps {
   file: ListedFile;
+  showPlace: boolean;
   senderNote: ReactNode;
   /** Undefined if the state of the nodes is unknown. */
   up: string[] | undefined;
@@ -68,7 +129,7 @@ function Access({ file: { sharedWith } }: { file: ListedFile }) {
   return sharedWith.length > 3 ? `You and ${count(sharedWith.length, "other")}` : `You, ${sharedWith.join(", ")}`;
 }
 
-function FileRow({ file, senderNote, up, download, problem, onDownload, onShare, onDelete }: FileRowProps) {
+function FileRow({ file, showPlace, senderNote, up, download, problem, onDownload, onShare, onDelete }: FileRowProps) {
   const details = file.opened?.details;
   const label = details ? plainName(details.name) : "the damaged file";
   return (
@@ -81,6 +142,7 @@ function FileRow({ file, senderNote, up, download, problem, onDownload, onShare,
             <small className="quiet">
               {details ? formatDate(file.createdAt) : "Its name or key was damaged or changed."}
             </small>
+            {(showPlace || file.folderLost) && <Place file={file} />}
             {download && (
               <span className="file-progress">
                 <progress max={download.total} value={download.done} aria-label={`Unlocking ${label}`} />
@@ -139,6 +201,12 @@ function FileRow({ file, senderNote, up, download, problem, onDownload, onShare,
 }
 
 interface FileTableProps {
+  /** The folders in the open folder. Only the owner has folders. */
+  folders?: Folder[];
+  onOpenFolder?: (folder: Folder) => void;
+  onDeleteFolder?: (folder: Folder) => void;
+  /** Says under each file in which folder it is. */
+  showPlace?: boolean;
   /** Undefined while the list is loading. */
   files: ListedFile[] | undefined;
   up: string[] | undefined;
@@ -153,6 +221,10 @@ interface FileTableProps {
 }
 
 export function FileTable({
+  folders = [],
+  onOpenFolder,
+  onDeleteFolder,
+  showPlace = false,
   files,
   up,
   downloads,
@@ -162,7 +234,7 @@ export function FileTable({
   onShare,
   onDelete,
 }: FileTableProps) {
-  if (files?.length === 0) return null;
+  if (files?.length === 0 && !folders.length) return null;
   if (!files) {
     return (
       <div className="panel loading-rows">
@@ -177,10 +249,19 @@ export function FileTable({
     <Table className="file-table" aria-labelledby="list">
       <TableHeader columns={["Name", "Size", "Access", "Pieces", "Actions"]} />
       <TableBody>
+        {folders.map((folder) => (
+          <FolderRow
+            key={`folder ${folder.name}`}
+            folder={folder}
+            onOpen={() => onOpenFolder?.(folder)}
+            onDelete={() => onDeleteFolder?.(folder)}
+          />
+        ))}
         {files.map((file) => (
           <FileRow
             key={file.id}
             file={file}
+            showPlace={showPlace}
             senderNote={senderNote?.(file)}
             up={up}
             download={downloads[file.id]}

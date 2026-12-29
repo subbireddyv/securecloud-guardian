@@ -2,7 +2,7 @@ import { concat, randomBytes, type Bytes } from "./bytes";
 import { IntegrityError } from "./errors";
 import { aesDecrypt, aesEncrypt, deriveAesKey, labelled } from "./keys";
 
-export type RecordType = "private-key" | "known-keys" | "share-1";
+export type RecordType = "private-key" | "known-keys" | "share-1" | "folder";
 
 const VERSION = 1;
 const NONCE_BYTES = 12;

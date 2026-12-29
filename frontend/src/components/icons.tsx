@@ -51,6 +51,18 @@ export const FolderIcon = () => (
   </Icon>
 );
 
+export const FileIcon = () => (
+  <Icon>
+    <path d="M6 3h8l5 5v13H6zM14 3v5h5" />
+  </Icon>
+);
+
+export const BackIcon = () => (
+  <Icon>
+    <path d="M20 12H5M11 5l-7 7 7 7" />
+  </Icon>
+);
+
 export const ServerIcon = () => (
   <Icon>
     <path d="M3 4h18v7H3zM3 13h18v7H3zM7 7.5h.5M7 16.5h.5" />

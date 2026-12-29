@@ -2,6 +2,7 @@ import { IntegrityError } from "../crypto/errors";
 import { FileDecryptor, type DecryptedFile } from "../crypto/fileDecryptor";
 import { FileEncryptor } from "../crypto/fileEncryptor";
 import { decryptDetails, type FileDetails } from "../crypto/fileFormat";
+import { decryptFolder, encryptFolder } from "../crypto/folder";
 import { openFileKey, wrapFileKey, type FileAccess } from "../crypto/fileKey";
 import { exportPublicKey, fingerprint, importPublicKey } from "../crypto/keyPair";
 import { deriveAesKey } from "../crypto/keys";
@@ -25,6 +26,7 @@ interface FileEntry {
   senderPublicKey: string;
   missingPieces: string[][];
   sharedWith: string[];
+  encryptedFolder: string | null;
 }
 
 export interface ListedFile {
@@ -41,6 +43,10 @@ export interface ListedFile {
    * details is certain only after a download, which also checks the file hash.
    */
   opened?: { access: FileAccess; details: FileDetails; encryptedDetails: string };
+  /** The names from the top folder down. Empty for a file outside of any folder. */
+  folder: string[];
+  /** True if the folder was damaged or changed. The file is then shown outside of any folder. */
+  folderLost: boolean;
 }
 
 export interface Share {
@@ -83,6 +89,7 @@ interface SessionInfo {
 interface SessionKeys {
   keyPair: CryptoKeyPair;
   knownKeysKey: CryptoKey;
+  folderKey: CryptoKey;
 }
 
 /** For the two people to compare outside the app. */
@@ -102,6 +109,9 @@ export class Session {
   readonly #closed = new AbortController();
   readonly #openUploads = new Set<string>();
   #keyPair: CryptoKeyPair | undefined;
+  #folderKey: CryptoKey | undefined;
+  /** Entries that were opened before. Without this, every refresh would open all files again. */
+  #known = new Map<string, { entry: string; file: ListedFile }>();
 
   constructor({ userId, username, role, sessionSeconds }: SessionInfo, keys: SessionKeys) {
     this.userId = userId;
@@ -109,6 +119,7 @@ export class Session {
     this.role = role;
     this.endsAt = Date.now() + sessionSeconds * 1000;
     this.#keyPair = keys.keyPair;
+    this.#folderKey = keys.folderKey;
     this.knownKeys = new KnownKeys(userId, keys.knownKeysKey, this.closed);
     this.admin = new AdminApi(this.closed);
   }
@@ -122,6 +133,8 @@ export class Session {
   close(): void {
     this.#closed.abort();
     this.#keyPair = undefined;
+    this.#folderKey = undefined;
+    this.#known.clear();
   }
 
   #requireKeyPair(): CryptoKeyPair {
@@ -157,6 +170,7 @@ export class Session {
     name: string,
     onProgress?: (progress: UploadProgress) => void,
     stop?: AbortSignal,
+    folder: string[] = [],
   ): Promise<string> {
     const signal = AbortSignal.any([this.closed, ...(stop ? [stop] : [])]);
     signal.throwIfAborted();
@@ -167,7 +181,7 @@ export class Session {
     const path = `/uploads/${uploadId}`;
     this.#openUploads.add(path);
     try {
-      await this.#sendFile(file, name, path, fileId, signal, onProgress);
+      await this.#sendFile(file, name, folder, path, fileId, signal, onProgress);
     } catch (error) {
       if (!(await this.#cancelUpload(path))) throw error;
     } finally {
@@ -194,6 +208,7 @@ export class Session {
   async #sendFile(
     file: Blob,
     name: string,
+    folder: string[],
     path: string,
     fileId: string,
     signal: AbortSignal,
@@ -223,13 +238,40 @@ export class Session {
       encryptedDetails: toBase64Url(encryptor.encryptedDetails),
       fileHash: toBase64Url(access.fileHash),
       wrappedKey: toBase64Url(wrappedKey),
+      ...(folder.length > 0 && { encryptedFolder: await this.#lockFolder(fileId, folder) }),
     };
     await postJson(`${path}/finish`, body, signal);
   }
 
   async listFiles(): Promise<ListedFile[]> {
     const entries = await getJson<FileEntry[]>("/files", this.closed);
-    return Promise.all(entries.map((entry) => this.#open(entry)));
+    const known = this.#known;
+    this.#known = new Map();
+    return Promise.all(
+      entries.map(async (entry) => {
+        const text = JSON.stringify(entry);
+        const before = known.get(entry.id);
+        const file = before?.entry === text ? before.file : await this.#open(entry);
+        if (!this.closed.aborted) this.#known.set(entry.id, { entry: text, file });
+        return file;
+      }),
+    );
+  }
+
+  async #lockFolder(fileId: string, folder: string[]): Promise<string> {
+    if (!this.#folderKey) throw new Error("The session is closed");
+    return toBase64Url(await encryptFolder(this.#folderKey, fileId, folder));
+  }
+
+  async #openFolder({ id, encryptedFolder }: FileEntry): Promise<Pick<ListedFile, "folder" | "folderLost">> {
+    if (!encryptedFolder || !this.#folderKey) return { folder: [], folderLost: false };
+    try {
+      const folder = await decryptFolder(this.#folderKey, id, fromBase64Url(encryptedFolder));
+      return { folder, folderLost: false };
+    } catch (error) {
+      if (error instanceof IntegrityError) return { folder: [], folderLost: true };
+      throw error;
+    }
   }
 
   async #open(entry: FileEntry): Promise<ListedFile> {
@@ -239,7 +281,8 @@ export class Session {
       username: entry.senderUsername,
       publicKey: entry.senderPublicKey,
     };
-    const listed = { id, createdAt, sender, size, missingPieces, sharedWith };
+    const place = await this.#openFolder(entry);
+    const listed = { id, createdAt, sender, size, missingPieces, sharedWith, ...place };
     const keyPair = this.#requireKeyPair();
     try {
       const access = await openFileKey(

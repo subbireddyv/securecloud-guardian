@@ -2,6 +2,7 @@ import { plainName } from "../fileName";
 import { formatSize } from "../format";
 import { nameList, NODES } from "../nodes";
 import { isRunning, type Upload } from "../uploads";
+import { BatchLine } from "./BatchLine";
 import { FileName } from "./FileName";
 import { CheckIcon, WarningIcon } from "./icons";
 import { UploadPicture } from "./UploadPicture";
@@ -61,14 +62,14 @@ function UploadState({ upload }: { upload: Upload }) {
   );
 }
 
-function CancelButton({ upload, onCancel }: { upload: Upload; onCancel: (id: number) => void }) {
+function CancelButton({ upload, onCancel }: { upload: Upload; onCancel: (ids: number[]) => void }) {
   if (!isRunning(upload)) return null;
   return (
     <button
       type="button"
       className="button is-plain is-small"
       onClick={() => {
-        onCancel(upload.id);
+        onCancel([upload.id]);
       }}
     >
       Cancel<span className="visually-hidden"> the upload of {plainName(upload.name)}</span>
@@ -88,15 +89,18 @@ interface UploadPanelProps {
   uploads: Upload[];
   up: string[] | undefined;
   busy: boolean;
-  onCancel: (id: number) => void;
+  onCancel: (ids: number[]) => void;
+  onTryAgain: (ids: number[]) => void;
   onClear: () => void;
 }
 
-export function UploadPanel({ uploads, up, busy, onCancel, onClear }: UploadPanelProps) {
+export function UploadPanel({ uploads, up, busy, onCancel, onTryAgain, onClear }: UploadPanelProps) {
   const shown =
     uploads.find(({ state }) => state === "working") ??
     uploads.findLast((upload) => !isRunning(upload));
-  const others = uploads.filter((upload) => upload !== shown);
+  // A single file has a line of its own. Files that were chosen together share one.
+  const others = uploads.filter((upload) => upload !== shown && !upload.batch);
+  const batches = [...Map.groupBy(uploads, (upload) => upload.batch?.id)].filter(([id]) => id !== undefined);
   return (
     <section className="panel upload-panel" aria-label="Uploads">
       <div className={`upload-title is-${shown?.state ?? "idle"}`}>
@@ -108,12 +112,15 @@ export function UploadPanel({ uploads, up, busy, onCancel, onClear }: UploadPane
         )}
       </div>
       <UploadPicture upload={shown} up={up} />
-      {shown && <CancelButton upload={shown} onCancel={onCancel} />}
+      {shown && !shown.batch && <CancelButton upload={shown} onCancel={onCancel} />}
       {shown ? (
         <Facts upload={shown} />
       ) : (
         <p className="quiet">When you upload, this shows each piece arrive at its node.</p>
       )}
+      {batches.map(([id, files]) => (
+        <BatchLine key={id} uploads={files} onCancel={onCancel} onTryAgain={onTryAgain} />
+      ))}
       {others.length > 0 && (
         <ul className="upload-list">
           {others.map((upload) => (
@@ -130,7 +137,7 @@ export function UploadPanel({ uploads, up, busy, onCancel, onClear }: UploadPane
         </ul>
       )}
       <p role="status" className="visually-hidden">
-        {outcome(uploads)}
+        {outcome(uploads.filter(({ batch }) => !batch))}
       </p>
       {uploads.length > 0 && !busy && (
         <button type="button" className="button is-plain" onClick={onClear}>

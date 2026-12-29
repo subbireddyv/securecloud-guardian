@@ -3,9 +3,6 @@ import { useSyncExternalStore } from "react";
 /** The folder of the demo on the website, without the slash at the end. */
 export const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-/** These pages ask for passwords, so the demo shows its sample accounts instead. */
-const LEFT_OUT = ["/signup", "/recover"];
-
 function subscribe(onChange: () => void): () => void {
   window.addEventListener("popstate", onChange);
   return () => {
@@ -13,10 +10,7 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-function currentPath(): string {
-  const path = window.location.pathname.slice(BASE.length) || "/";
-  return LEFT_OUT.includes(path) ? "/login" : path;
-}
+const currentPath = () => window.location.pathname.slice(BASE.length) || "/";
 
 export function usePath(): string {
   return useSyncExternalStore(subscribe, currentPath);

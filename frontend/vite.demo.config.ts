@@ -4,30 +4,49 @@ import { defineConfig, type Plugin } from "vite";
 /** These files of the website are left out, and the demo's own files take their place. */
 const REPLACED: Record<string, string> = {
   "src/router.ts": "demo/replace/router.ts",
-  "src/theme.ts": "demo/replace/theme.ts",
   "src/health.ts": "demo/replace/health.ts",
-  "src/api/password.ts": "demo/replace/password.ts",
+  "src/crypto/masterKey.ts": "demo/replace/masterKey.ts",
   "src/components/Link.tsx": "demo/replace/Link.tsx",
-  "src/components/ChangePasswordForm.tsx": "demo/replace/NoPasswords.tsx",
-  "src/pages/LoginPage.tsx": "demo/replace/LoginPage.tsx",
-  "src/pages/SignUpPage.tsx": "demo/replace/NoPasswords.tsx",
-  "src/pages/RecoverPage.tsx": "demo/replace/NoPasswords.tsx",
+  "src/components/AuthCard.tsx": "demo/replace/AuthCard.tsx",
+  "src/components/NodeList.tsx": "demo/replace/NodeList.tsx",
+  "src/components/ChangePasswordForm.tsx": "demo/replace/accountForms.tsx",
+  "src/components/ContactForm.tsx": "demo/replace/accountForms.tsx",
+  "src/components/DeleteAccount.tsx": "demo/replace/accountForms.tsx",
+  "src/components/NameForm.tsx": "demo/replace/accountForms.tsx",
 };
 
+const SAMPLE_LABEL = '<span className="demo-label">Sample data</span>';
+
 /** Small differences in the text and the file limit. */
-const CHANGED: Record<string, [from: string, to: string]> = {
-  "src/crypto/fileFormat.ts": ["MAX_UPLOAD_SIZE = 400 * 1024 * 1024", "MAX_UPLOAD_SIZE = 5 * 1024 * 1024"],
+const CHANGED: Record<string, [from: string, to: string][]> = {
+  "src/crypto/fileFormat.ts": [["MAX_UPLOAD_SIZE = 400 * 1024 * 1024", "MAX_UPLOAD_SIZE = 5 * 1024 * 1024"]],
+  // All sites of one GitHub account share this storage.
+  "src/theme.ts": [['KEY = "theme"', 'KEY = "securecloud-guardian-demo-theme"']],
   "src/pages/HomePage.tsx": [
-    '<Link className="button is-plain" href="/signup">\n            Create an account\n          </Link>',
-    "",
+    ['import { useRef } from "react";', 'import { useRef } from "react";\nimport { DemoNote } from "../../demo/DemoNote";'],
+    ["<footer>", "<footer>\n<DemoNote />"],
   ],
-  "src/pages/InvitesPage.tsx": [
-    "An invite code creates one account with the role User.",
-    "This demo has no sign-up, so a code cannot be used here. In the real app, an invite code creates one account with the role User.",
+  "src/pages/AccountPage.tsx": [
+    [
+      "You, the admins and the person who runs the server can read these details. Other users\n            see only your user ID.",
+      "In this demo, only you can read these details, and only after the login. In the real app, the admins and the person who runs the server can read them too.",
+    ],
+  ],
+  "src/pages/SignUpPage.tsx": [
+    ["You and an admin can see them, other users cannot.", "In this demo, only you can see them."],
+  ],
+  "src/pages/UsersPage.tsx": [
+    [
+      '{user.id === session.userId && <span className="quiet"> (you)</span>}',
+      `{user.id === session.userId && <span className="quiet"> (you)</span>}{user.isSample && ${SAMPLE_LABEL}}`,
+    ],
   ],
   "src/pages/WarningsPage.tsx": [
-    "Simple fixed rules look for",
-    "The warnings in this demo are made-up samples, and no check runs here. In the real app, simple fixed rules look for",
+    ["Activity warnings</h1>", `Activity warnings ${SAMPLE_LABEL}</h1>`],
+    [
+      "Simple fixed rules look for",
+      "The warnings in this demo are made-up samples, and no check runs here. In the real app, simple fixed rules look for",
+    ],
   ],
 };
 
@@ -52,12 +71,16 @@ function demoVersion(): Plugin {
       return project + replacement;
     },
     transform(code, id) {
-      const change = CHANGED[nameOf(id)];
-      if (!change) return null;
-      const [from, to] = change;
-      if (code.split(from).length !== 2) throw new Error(`${nameOf(id)} has changed. Update vite.demo.config.ts.`);
-      unused.delete(nameOf(id));
-      return { code: code.replace(from, () => to), map: null };
+      const name = nameOf(id);
+      const changes = CHANGED[name];
+      if (!changes) return null;
+      let changed = code;
+      for (const [from, to] of changes) {
+        if (changed.split(from).length !== 2) throw new Error(`${name} has changed. Update vite.demo.config.ts.`);
+        changed = changed.replace(from, () => to);
+      }
+      unused.delete(name);
+      return { code: changed, map: null };
     },
     buildEnd(error) {
       if (!error && unused.size) throw new Error(`Not used in the demo: ${[...unused].join(", ")}`);

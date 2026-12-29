@@ -1,5 +1,5 @@
 # The browser demo on this computer: http://localhost:8092/securecloud-guardian/
-# It needs nothing from the real app and stores nothing.
+# It needs nothing from the real app. Accounts and files stay in the browser of the visitor.
 name: scg-demo
 
 services:
@@ -8,7 +8,7 @@ services:
       context: frontend
       target: demo
       additional_contexts: { project: . }
-    image: securecloud-guardian/demo
+    image: ${DEMO_IMAGE:-securecloud-guardian/demo}
     ports: ["127.0.0.1:${DEMO_PORT:-8092}:8092"]
     read_only: true
     tmpfs: [/tmp]

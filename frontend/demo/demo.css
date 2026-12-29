@@ -1,52 +1,24 @@
-/* Only for the demo: its bar at the bottom, the sample accounts and the view into the nodes. */
-:root {
-  --demo-bar: 7rem;
-  scroll-padding-bottom: var(--demo-bar);
-}
-
-.demo-bar {
-  position: sticky;
-  z-index: 3;
-  bottom: 0;
-  display: grid;
-  gap: 0.625rem;
-  padding: 0.75rem clamp(1rem, 2.5vw, 1.875rem);
-  font-size: 0.875rem;
-  background: var(--raised);
-  border-top: 1px solid var(--sky);
-}
-
+/* Only for the demo: its note, the controls of the nodes and the view into them. */
 .demo-note {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  margin-top: 1.25rem;
+  font-size: 0.8125rem;
 }
 
-.demo-open {
-  display: none;
+.demo-controls {
+  display: grid;
+  gap: 0.875rem;
+  margin-top: 1.25rem;
 }
 
-.demo-controls,
 .demo-nodes {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 0.5rem;
 }
 
-.demo-bar .button {
-  min-height: 2.5rem;
-  padding: 0.375rem 0.875rem;
-}
-
-.demo-nodes {
-  margin-right: auto;
-}
-
 .demo-nodes button {
-  min-height: 2.5rem;
-  padding: 0.375rem 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem;
   font: inherit;
   color: var(--ink);
   background: var(--panel);
@@ -68,47 +40,17 @@
   color: var(--bad);
 }
 
-/* The parts of the real layout that fill the window leave room for the bar. */
-.app-layout {
-  min-height: calc(100vh - var(--demo-bar));
-}
-
-.sidebar {
-  height: calc(100vh - var(--demo-bar));
-}
-
-.drawer .sidebar {
-  height: 100dvh;
-}
-
-.demo-accounts {
-  display: grid;
-  gap: 0.625rem;
-  margin: 1.25rem 0;
-}
-
-.demo-accounts button {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 0.875rem;
-  align-items: center;
-  width: 100%;
-  padding: 0.875rem 1rem;
-  font: inherit;
-  color: var(--ink);
-  text-align: left;
-  background: var(--raised);
-  border: 1px solid var(--control);
-  border-radius: 0.875rem;
-  cursor: pointer;
-}
-
-.demo-accounts button:hover {
-  border-color: var(--sky);
-}
-
-.demo-accounts .avatar {
-  grid-row: span 2;
+.demo-label {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.0625rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--quiet);
+  vertical-align: middle;
+  border: 1px solid var(--line);
+  border-radius: 99px;
 }
 
 .demo-inside {
@@ -139,14 +81,4 @@
 
 .demo-failed {
   padding: 2rem;
-}
-
-@media (max-width: 60rem) {
-  .demo-open {
-    display: inline-flex;
-  }
-
-  .demo-controls:not(.is-open) {
-    display: none;
-  }
 }

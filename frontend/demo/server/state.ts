@@ -1,14 +1,38 @@
 import type { ActivityWarning, AppSettings, AuditEntry, Role } from "../../src/api";
 import type { Bytes } from "../../src/crypto/bytes";
-import { NODES } from "../../src/nodes";
+
+export type LoginKind = "username" | "email" | "phone";
+
+/** One name that a person can log in with. The name itself is not here, only its slow hash. */
+export interface Login {
+  nameHash: string;
+  registrationRecord: string;
+  encryptedShare1: string;
+}
+
+export interface Details {
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  phone: string | null;
+}
 
 export interface User {
   id: string;
   username: string;
   role: Role;
-  state: "active" | "disabled";
+  state: "pending" | "active" | "disabled";
   createdAt: string;
   publicKey: string;
+  encryptedPrivateKey: string;
+  share2: string;
+  recoveryProofHash: string;
+  /** Empty for a sample user, so nobody can log in as one. */
+  logins: Partial<Record<LoginKind, Login>>;
+  /** Encrypted with a key that only this user's password or recovery code opens. */
+  encryptedDetails: string | null;
+  /** Only for sample users and the demo admin. */
+  madeUpDetails: Details | null;
   knownKeys: { version: number; record: string | null };
   ownLimitBytes: number | null;
 }
@@ -30,54 +54,61 @@ export interface StoredFile {
   createdAt: string;
   isReady: boolean;
   encryptedDetails: string;
+  encryptedFolder: string | null;
   fileHash: string;
   /** The wrapped file key of each person with access, by user ID. */
   keys: Map<string, { senderId: string; wrappedKey: string; createdAt: string }>;
 }
 
 export interface Invite {
+  /** Becomes the ID of the user who takes the invite. */
   id: string;
+  tokenHash: string;
+  role: Role;
   createdAt: string;
   expiresAt: string;
+  used: boolean;
 }
 
-export type LogEntry = Pick<AuditEntry, "occurredAt" | "actorId" | "action" | "targetId" | "details">;
+export type LogEntry = Pick<AuditEntry, "id" | "occurredAt" | "actorId" | "action" | "targetId" | "details">;
 
 const MEGABYTE = 1024 * 1024;
 
-/** What the real app keeps in PostgreSQL. Here it is only in the memory of the page. */
-export class Database {
-  readonly users = new Map<string, User>();
-  readonly files = new Map<string, StoredFile>();
-  /** The file of each upload, by upload ID. */
-  readonly uploads = new Map<string, string>();
-  readonly invites = new Map<string, Invite>();
-  readonly log: LogEntry[] = [];
-  warnings: ActivityWarning[] = [];
-  settings: AppSettings = {
-    openSignUp: false,
-    userLimitBytes: 25 * MEGABYTE,
-    totalLimitBytes: 100 * MEGABYTE,
+/** What the real app keeps in PostgreSQL and in its secrets. Here it is stored in this browser. */
+export interface Data {
+  /** False until the demo admin and the sample data are complete. */
+  isComplete: boolean;
+  /** The keys of the login server. */
+  opaqueSetup: string;
+  /** Mixed into the hash of every login name. */
+  nameSalt: Bytes;
+  adminId: string;
+  users: Map<string, User>;
+  /** The hashes of the user IDs of deleted accounts. */
+  deletedNames: Set<string>;
+  files: Map<string, StoredFile>;
+  invites: Map<string, Invite>;
+  log: LogEntry[];
+  warnings: ActivityWarning[];
+  settings: AppSettings;
+}
+
+export function newData(opaqueSetup: string, nameSalt: Bytes): Data {
+  return {
+    isComplete: false,
+    opaqueSetup,
+    nameSalt,
+    adminId: "",
+    users: new Map(),
+    deletedNames: new Set(),
+    files: new Map(),
+    invites: new Map(),
+    log: [],
+    warnings: [],
+    settings: {
+      openSignUp: true,
+      userLimitBytes: 25 * MEGABYTE,
+      totalLimitBytes: 100 * MEGABYTE,
+    },
   };
 }
-
-/** One of the five nodes: a store of pieces that can be switched off. */
-export class Node {
-  isUp = true;
-  readonly #pieces = new Map<string, Bytes>();
-
-  save(fileId: string, chunk: number, piece: Bytes): boolean {
-    if (this.isUp) this.#pieces.set(`${fileId}/${String(chunk)}`, piece);
-    return this.isUp;
-  }
-
-  read(fileId: string, chunk: number): Bytes | undefined {
-    return this.isUp ? this.#pieces.get(`${fileId}/${String(chunk)}`) : undefined;
-  }
-
-  deleteFile(fileId: string): void {
-    for (const key of this.#pieces.keys()) if (key.startsWith(`${fileId}/`)) this.#pieces.delete(key);
-  }
-}
-
-export const makeNodes = () => new Map(NODES.map((name) => [name, new Node()]));

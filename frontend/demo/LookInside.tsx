@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { Modal } from "../src/components/Modal";
 import { hex } from "../src/crypto/bytes";
@@ -9,18 +9,33 @@ import type { StoredFile } from "./server/state";
 
 const BYTES_SHOWN = 8;
 
-function pieceOn(node: string, file: StoredFile): string {
+async function describePiece(node: string, file: StoredFile): Promise<string> {
   if (!server.isUp(node)) return "Switched off";
-  const piece = server.nodes.get(node)?.read(file.id, 0);
+  const piece = await server.pieceOn(node, file.id, 0);
   if (!piece) return "No piece. The node was off during the upload.";
   const start = hex(piece.subarray(0, BYTES_SHOWN)).replaceAll(/(..)(?=.)/g, "$1 ");
   return `${formatSize(piece.length)}: ${start}...`;
 }
 
+function Piece({ node, file }: { node: string; file: StoredFile }) {
+  const version = useSyncExternalStore(server.subscribe, server.version);
+  const [text, setText] = useState("...");
+  useEffect(() => {
+    let isCurrent = true;
+    void describePiece(node, file).then((found) => {
+      if (isCurrent) setText(found);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [node, file, version]);
+  return text;
+}
+
 /** Shows the data that the simulated server and nodes really hold. */
 export function LookInside({ onClose }: { onClose: () => void }) {
   useSyncExternalStore(server.subscribe, server.version);
-  const files = [...server.database.files.values()].filter(({ isReady }) => isReady).reverse();
+  const files = [...server.data.files.values()].filter(({ isReady }) => isReady).reverse();
   return (
     <Modal wide title="What the server and the nodes hold" onClose={onClose}>
       <p>
@@ -43,7 +58,7 @@ export function LookInside({ onClose }: { onClose: () => void }) {
               {NODES.map((node) => (
                 <div key={node}>
                   <dt>{nodeName(node)}</dt>
-                  <dd>{pieceOn(node, file)}</dd>
+                  <dd><Piece node={node} file={file} /></dd>
                 </div>
               ))}
             </dl>

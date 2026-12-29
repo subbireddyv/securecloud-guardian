@@ -15,7 +15,7 @@ from app.messages import (
     LoginKind,
     Message,
     NewLogins,
-    OpaqueText,
+    PasswordProof,
     PersonName,
     Phone,
     RegistrationRequests,
@@ -53,13 +53,6 @@ async def change_name(body: FullName, user: CurrentUser, services: ServicesDep) 
             {"id": user.id, **body.model_dump()},
         )
         await audit(connection, "account.name_changed", actor=user.id, target=user.id)
-
-
-class PasswordProof(Message):
-    """A new login with the current password."""
-
-    login_id: Token
-    login_finish: OpaqueText
 
 
 class ContactStart(PasswordProof):

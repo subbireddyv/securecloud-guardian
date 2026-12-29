@@ -270,3 +270,46 @@ async def test_an_admin_who_closed_a_warning_can_leave(
     await new_person("admin")
     admin = await new_person("admin")
     assert (await delete_account(admin)).status_code == 204
+
+
+async def test_an_admin_can_invite_an_admin_only_with_the_password(
+    services: Services, anyone: httpx.AsyncClient, new_person: NewPerson
+) -> None:
+    admin, other = await new_person("admin"), await new_person("admin")
+    path = "/api/invites/admin"
+    for body in (await password_proof(admin, "wrong"), await password_proof(other)):
+        reply = await admin.client.post(path, json=body)
+        assert (reply.status_code, reply.json()) == (403, {"detail": "password_wrong"})
+    assert await count(services, "audit_log WHERE actor_id = :id", id=admin.id) == 0
+    reply = await admin.client.post(path, json=await password_proof(admin))
+    assert reply.status_code == 201
+    async with services.engine.connect() as connection:
+        entry = (
+            await connection.execute(
+                text("""
+                    SELECT a.action, a.details, i.role, i.expires_at - i.created_at AS lifetime
+                    FROM audit_log a JOIN invites i ON i.user_id = a.target_id
+                    WHERE a.actor_id = :id
+                """),
+                {"id": admin.id},
+            )
+        ).one()
+    assert (entry.action, entry.details, entry.role) == (
+        "invite.created",
+        {"role": "admin"},
+        "admin",
+    )
+    assert entry.lifetime == services.settings.admin_invite_lifetime
+
+
+async def test_only_an_admin_sees_the_details_of_other_people(new_person: NewPerson) -> None:
+    contact = new_contact()
+    person = await new_person("user", contact=contact)
+    body = {"firstName": "Maya", "lastName": "Example"}
+    assert (await person.client.put("/api/account/name", json=body)).status_code == 204
+    users = (await (await new_person("admin")).client.get("/api/users")).json()
+    [found] = [user for user in users if user["id"] == str(person.id)]
+    assert {key: found[key] for key in (*body, *contact)} == {**body, **contact}
+    other = await new_person("user")
+    reply = await other.client.get(f"/api/receivers/{person.username}")
+    assert reply.json().keys() == {"userId", "username", "publicKey"}

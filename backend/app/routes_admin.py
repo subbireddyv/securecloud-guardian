@@ -12,7 +12,8 @@ from app.audit import audit
 from app.cleanup import close_uploads_without_session, purge_files
 from app.errors import ApiError
 from app.invites import create_invite
-from app.messages import Message
+from app.messages import Message, PasswordProof
+from app.registration import check_password
 
 router = APIRouter(prefix="/api")
 
@@ -74,8 +75,16 @@ class NewInvite(Message):
 
 @router.post("/invites", status_code=201)
 async def invite(admin: Admin, services: ServicesDep) -> NewInvite:
-    # Only the command on the server can invite an admin.
     token, expires_at = await create_invite(services, "user", admin.id)
+    return NewInvite(token=token, expires_at=expires_at)
+
+
+@router.post("/invites/admin", status_code=201)
+async def invite_admin(body: PasswordProof, admin: Admin, services: ServicesDep) -> NewInvite:
+    # An open page of an admin is not enough to make another admin.
+    await check_password(services, admin, body.login_id, body.login_finish)
+    lifetime = services.settings.admin_invite_lifetime
+    token, expires_at = await create_invite(services, "admin", admin.id, lifetime)
     return NewInvite(token=token, expires_at=expires_at)
 
 
@@ -117,6 +126,11 @@ async def remove_invite(invite_id: UUID, admin: Admin, services: ServicesDep) ->
 class UserSummary(Message):
     id: UUID
     username: str
+    # Empty for an account from before these details existed.
+    first_name: str | None
+    last_name: str | None
+    email: str | None
+    phone: str | None
     role: Role
     state: str
     created_at: datetime
@@ -131,10 +145,15 @@ async def list_users(_: Admin, services: ServicesDep) -> list[UserSummary]:
         rows = await connection.execute(
             text("""
                 SELECT u.id, u.username, u.role, u.state, u.created_at,
+                    d.first_name, d.last_name, e.name AS email, p.name AS phone,
                     u.storage_limit AS own_limit_bytes,
-                    coalesce(sum(f.stored_size), 0)::bigint AS used_bytes
-                FROM users u LEFT JOIN files f ON f.owner_id = u.id AND f.state <> 'deleting'
-                GROUP BY u.id ORDER BY u.username
+                    (SELECT coalesce(sum(f.stored_size), 0)::bigint FROM files f
+                     WHERE f.owner_id = u.id AND f.state <> 'deleting') AS used_bytes
+                FROM users u
+                    LEFT JOIN user_details d ON d.user_id = u.id
+                    LEFT JOIN login_names e ON e.user_id = u.id AND e.kind = 'email'
+                    LEFT JOIN login_names p ON p.user_id = u.id AND p.kind = 'phone'
+                ORDER BY u.username
             """)
         )
         return [UserSummary(**row) for row in rows.mappings()]

@@ -4,6 +4,10 @@ import type { Role } from "./session";
 export interface UserSummary {
   id: string;
   username: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
   role: Role;
   state: "pending" | "active" | "disabled";
   createdAt: string;
@@ -19,6 +23,11 @@ export interface InviteSummary {
   expiresAt: string;
   used: boolean;
   usedBy: string | null;
+}
+
+export interface NewInvite {
+  token: string;
+  expiresAt: string;
 }
 
 export interface AuditEntry {
@@ -112,8 +121,13 @@ export class AdminApi {
   }
 
   /** The token is shown only now. The server keeps its hash. */
-  createInvite(): Promise<{ token: string; expiresAt: string }> {
+  createInvite(): Promise<NewInvite> {
     return postJson("/invites", {}, this.#signal);
+  }
+
+  /** Needs a new proof of the admin's password. See "inviteAdmin" in account.ts. */
+  createAdminInvite(proof: { loginId: string; loginFinish: string }): Promise<NewInvite> {
+    return postJson("/invites/admin", proof, this.#signal);
   }
 
   removeInvite(inviteId: string): Promise<void> {

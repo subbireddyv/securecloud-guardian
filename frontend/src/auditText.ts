@@ -57,6 +57,7 @@ export function auditDetails(entry: AuditEntry): string {
   if (receiverUsername) parts.push(`${action === "file.shared" ? "with" : "for"} ${receiverUsername}`);
   if (typeof details["mode"] === "string") parts.push(details["mode"]);
   if (details["limit"] === "normal") parts.push("normal limit");
+  if (action === "invite.created" && details["role"] === "admin") parts.push("for an admin");
   if (details["invited"] === "yes") parts.push("with an invite");
   return parts.join(" ");
 }

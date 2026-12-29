@@ -95,6 +95,13 @@ LoginName = Annotated[str, Field(max_length=MAX_EMAIL), AfterValidator(normalize
 RegistrationRequests = dict[LoginKind, OpaqueText]
 
 
+class PasswordProof(Message):
+    """A new login with the current password."""
+
+    login_id: Token
+    login_finish: OpaqueText
+
+
 class NewLogin(Message):
     """The new password for one of the names that a person can log in with."""
 

@@ -624,9 +624,15 @@ tbody th {
   display: block;
 }
 
-.user-table thead th:nth-child(1) { width: 24%; }
-.user-table thead th:nth-child(2) { width: 9%; }
-.user-table thead th:nth-child(3) { width: 14%; }
+.person-name {
+  display: block;
+  font-weight: 400;
+}
+
+.user-table thead th:nth-child(1) { width: 19%; }
+.user-table thead th:nth-child(2) { width: 22%; }
+.user-table thead th:nth-child(3) { width: 8%; }
+.user-table thead th:nth-child(4) { width: 12%; }
 .warning-table thead th:nth-child(1) { width: 14%; }
 .warning-table thead th:nth-child(2) { width: 9%; }
 .warning-table thead th:nth-child(3) { width: 10%; }
@@ -639,6 +645,7 @@ tbody th {
 .audit-table td,
 .audit-table th,
 .user-table th,
+.user-table td,
 .warning-table td,
 .warning-table th,
 .result-table th,

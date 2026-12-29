@@ -44,6 +44,7 @@ PROTECTED: dict[str, set[Role]] = {
     "PUT /api/settings": {"admin"},
     "GET /api/invites": {"admin"},
     "POST /api/invites": {"admin"},
+    "POST /api/invites/admin": {"admin"},
     "DELETE /api/invites/{invite_id}": {"admin"},
     "GET /api/users": {"admin"},
     "POST /api/users/{user_id}/disable": {"admin"},

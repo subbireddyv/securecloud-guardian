@@ -1,9 +1,10 @@
 import { useState } from "react";
 
 import { useAdminData, type AdminPageProps } from "../adminData";
-import type { InviteSummary, Session } from "../api";
+import type { InviteSummary, NewInvite, Session } from "../api";
 import { ChangeResult } from "../components/ChangeResult";
 import { CopyButton } from "../components/CopyButton";
+import { InviteAdminDialog } from "../components/InviteAdminDialog";
 import { LoadProblem } from "../components/PageProblems";
 import { StateLabel } from "../components/StateLabel";
 import { Table, TableBody, TableCell, TableHeader, TableRow, TableRowHeader } from "../components/Table";
@@ -19,34 +20,47 @@ function InviteState({ invite }: { invite: InviteSummary }) {
 export function InvitesPage(props: AdminPageProps) {
   const { session } = props;
   const { data, loadProblem, problem, done, busy, refresh, change } = useAdminData(props, load);
-  const [created, setCreated] = useState<{ token: string; expiresAt: string }>();
+  const [created, setCreated] = useState<NewInvite & { forAdmin: boolean }>();
+  const [asking, setAsking] = useState(false);
 
   return (
     <main id="main" className="page">
       <div className="page-title">
         <h1 tabIndex={-1}>Invites</h1>
-        <button
-          type="button"
-          className="button"
-          disabled={busy}
-          onClick={() =>
-            void change(async () => {
-              setCreated(await session.admin.createInvite());
-            }, "The invite is ready. Copy the code now.")
-          }
-        >
-          Create an invite
-        </button>
+        <div className="page-tools">
+          <button
+            type="button"
+            className="button is-plain"
+            disabled={busy}
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            Invite an admin
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={() =>
+              void change(async () => {
+                setCreated({ ...(await session.admin.createInvite()), forAdmin: false });
+              }, "The invite is ready. Copy the code now.")
+            }
+          >
+            Create an invite
+          </button>
+        </div>
       </div>
       <p className="quiet">
-        An invite code creates one account with the role User. It works in both sign-up modes. Only
-        the person who runs the server can invite an admin, with a command.
+        An invite code creates one account with the role User. It works in both sign-up modes. To
+        make another person an admin, use Invite an admin. That code creates a new admin account.
       </p>
       <LoadProblem text={loadProblem} onRetry={() => void refresh()} />
       <ChangeResult problem={problem} done={done} />
       {created && (
         <section className="panel text-panel" aria-labelledby="new-invite">
-          <h2 id="new-invite">New invite code</h2>
+          <h2 id="new-invite">{created.forAdmin ? "New admin invite code" : "New invite code"}</h2>
           <code className="invite-code" data-testid="invite-code">
             {created.token}
           </code>
@@ -65,6 +79,7 @@ export function InvitesPage(props: AdminPageProps) {
           <p className="quiet">
             It is shown only now and works once, until {formatDate(created.expiresAt)}. Send it to one
             person in a private way.
+            {created.forAdmin && " They create an account and choose I have an invite code."}
           </p>
         </section>
       )}
@@ -106,6 +121,21 @@ export function InvitesPage(props: AdminPageProps) {
       <p role="status" className={data?.length === 0 ? "panel empty" : ""}>
         {data?.length === 0 && "No invites at the moment."}
       </p>
+      {asking && (
+        <InviteAdminDialog
+          {...props}
+          onClose={() => {
+            setAsking(false);
+          }}
+          onCreated={(invite) => {
+            setAsking(false);
+            void change(() => {
+              setCreated({ ...invite, forAdmin: true });
+              return Promise.resolve();
+            }, "The admin invite is ready. Copy the code now.");
+          }}
+        />
+      )}
     </main>
   );
 }

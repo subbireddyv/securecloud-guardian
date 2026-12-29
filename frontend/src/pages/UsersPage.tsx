@@ -22,12 +22,23 @@ const STATES = {
   disabled: <StateLabel look="bad" text="Disabled" />,
 };
 
+/** Looks in every detail, and ignores spaces in a phone number. It runs only in this browser. */
+function userMatches(user: UserSummary, search: string): boolean {
+  const wanted = search.trim().toLocaleLowerCase();
+  const { username, firstName, lastName, email, phone } = user;
+  const texts = [username, `${firstName ?? ""} ${lastName ?? ""}`, email ?? ""];
+  return (
+    texts.some((text) => text.toLocaleLowerCase().includes(wanted)) ||
+    (/\d/.test(wanted) && (phone ?? "").includes(wanted.replace(/[ ().-]/g, "")))
+  );
+}
+
 export function UsersPage(props: AdminPageProps) {
   const { session } = props;
   const { data, loadProblem, problem, done, busy, refresh, change } = useAdminData(props, load);
   const [search, setSearch] = useState("");
   const [asked, setAsked] = useState<{ kind: "disable" | "limit"; user: UserSummary }>();
-  const found = data?.users.filter(({ username }) => username.includes(search.trim().toLowerCase()));
+  const found = data?.users.filter((user) => userMatches(user, search));
   const close = () => {
     setAsked(undefined);
   };
@@ -83,15 +94,24 @@ export function UsersPage(props: AdminPageProps) {
       <ChangeResult problem={problem} done={done} />
       {data && found && found.length > 0 && (
         <Table className="user-table" aria-label="Users">
-          <TableHeader columns={["User", "Role", "State", "Space used", "Actions"]} />
+          <TableHeader columns={["User", "Email and phone", "Role", "State", "Space used", "Actions"]} />
           <TableBody>
             {found.map((user) => (
               <TableRow key={user.id}>
                 <TableRowHeader>
                   {user.username}
                   {user.id === session.userId && <span className="quiet"> (you)</span>}
+                  {user.firstName && (
+                    <span className="person-name">
+                      {user.firstName} {user.lastName}
+                    </span>
+                  )}
                   <small className="quiet">Since {formatDate(user.createdAt)}</small>
                 </TableRowHeader>
+                <TableCell label="Email and phone">
+                  {user.email ?? <span className="quiet">No email</span>}
+                  <small>{user.phone ?? <span className="quiet">No phone</span>}</small>
+                </TableCell>
                 <TableCell label="Role">{user.role === "admin" ? "Admin" : "User"}</TableCell>
                 <TableCell label="State">{STATES[user.state]}</TableCell>
                 <TableCell label="Space used">
@@ -107,7 +127,7 @@ export function UsersPage(props: AdminPageProps) {
         </Table>
       )}
       <p role="status" className={found?.length === 0 ? "panel empty" : ""}>
-        {found?.length === 0 && "No user has that name."}
+        {found?.length === 0 && "No user has that name, email or phone."}
       </p>
 
       {asked?.kind === "limit" && (

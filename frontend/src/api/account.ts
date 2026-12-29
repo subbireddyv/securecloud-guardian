@@ -9,6 +9,7 @@ import {
 } from "../crypto/masterKey";
 import { decryptRecord, encryptRecord, recordKey } from "../crypto/records";
 import { decodeRecoveryCode, encodeRecoveryCode } from "../crypto/recoveryCode";
+import type { NewInvite } from "./admin";
 import { fromBase64Url, toBase64Url } from "./encoding";
 import { ApiError, getJson, postJson } from "./http";
 import { endPasswordSteps, passwordStep } from "./password";
@@ -305,6 +306,12 @@ export async function changeContact(
 ): Promise<void> {
   const path = "/account/contact";
   await replaceLogins(session, password, password, kindsOf(contact), path, contact);
+}
+
+/** Makes a code that creates one admin account. An open page alone is not enough for this. */
+export async function inviteAdmin(session: Session, password: string): Promise<NewInvite> {
+  const { loginId, loginFinish } = await provePassword(session.username, password);
+  return session.admin.createAdminInvite({ loginId, loginFinish });
 }
 
 /** Deletes everything of this user. Nobody can undo it. */

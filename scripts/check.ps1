@@ -43,11 +43,12 @@ try {
 
     # Any free port, so a demo that is already running is not disturbed.
     $env:DEMO_PORT = "0"
+    $env:DEMO_IMAGE = "scg-test/demo"
     Invoke-Setup { cmd /c "$demo up -d --build --wait demo" }
     Invoke-Check "browser: the demo for GitHub Pages" { cmd /c "$demo run --rm --build --no-deps demo-check" }
     Invoke-Check "the real website holds no demo code" {
         # grep answers 1 if it finds nothing.
-        Invoke-Compose run --rm --no-deps --entrypoint grep web -rlE "demo.invalid^|SampleAccounts^|demo-bar" /usr/share/nginx/html
+        Invoke-Compose run --rm --no-deps --entrypoint grep web -rlE "demo.invalid^|guardian-demo^|Demo@Cloud^|online demo^|Demo version" /usr/share/nginx/html
         $global:LASTEXITCODE = [int]($LASTEXITCODE -ne 1)
     }
 

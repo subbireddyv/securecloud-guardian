@@ -48,9 +48,8 @@ function answerRequests(): void {
 async function addAdmin(): Promise<void> {
   const { token } = await server.createInvite("admin", null);
   const details = { firstName: "Demo", lastName: "Admin" };
-  const { code, askedGroups, confirm } = await signUp({ ...DEMO_ADMIN, ...details, inviteToken: token });
-  const groups = code.split("-");
-  await confirm(askedGroups.map((position) => groups[position] ?? ""));
+  // Nobody needs its recovery code, because every visitor knows the password.
+  await (await signUp({ ...DEMO_ADMIN, ...details, inviteToken: token })).finish();
   const admin = server.findUser(DEMO_ADMIN.username);
   if (!admin) throw new Error("The demo admin was not made");
   admin.madeUpDetails = { ...details, email: null, phone: null };

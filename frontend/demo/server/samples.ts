@@ -32,6 +32,7 @@ async function addPeople(server: DemoServer): Promise<ReadonlyMap<string, string
       encryptedPrivateKey: "",
       share2: "",
       recoveryProofHash: "",
+      recoveryCodeSaved: true,
       logins: {},
       encryptedDetails: null,
       madeUpDetails: { ...details, email: `${username}@example.com` },

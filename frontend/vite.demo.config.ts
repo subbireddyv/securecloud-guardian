@@ -13,6 +13,7 @@ const REPLACED: Record<string, string> = {
   "src/components/ContactForm.tsx": "demo/replace/accountForms.tsx",
   "src/components/DeleteAccount.tsx": "demo/replace/accountForms.tsx",
   "src/components/NameForm.tsx": "demo/replace/accountForms.tsx",
+  "src/components/RecoveryCodeForm.tsx": "demo/replace/accountForms.tsx",
 };
 
 const SAMPLE_LABEL = '<span className="demo-label">Sample data</span>';

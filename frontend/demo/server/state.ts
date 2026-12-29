@@ -27,6 +27,8 @@ export interface User {
   encryptedPrivateKey: string;
   share2: string;
   recoveryProofHash: string;
+  /** Missing in data from before the code could be skipped. Then it counts as saved. */
+  recoveryCodeSaved?: boolean;
   /** Empty for a sample user, so nobody can log in as one. */
   logins: Partial<Record<LoginKind, Login>>;
   /** Encrypted with a key that only this user's password or recovery code opens. */

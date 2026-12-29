@@ -5,6 +5,7 @@ import { ChangePasswordForm as RealPasswordForm } from "../../src/components/Cha
 import { ContactForm as RealContactForm } from "../../src/components/ContactForm";
 import { DeleteAccount as RealDeleteAccount } from "../../src/components/DeleteAccount";
 import { NameForm as RealNameForm } from "../../src/components/NameForm";
+import { RecoveryCodeForm as RealRecoveryCodeForm } from "../../src/components/RecoveryCodeForm";
 import { server } from "../demo";
 
 /** Everybody uses the demo admin, so its account cannot be changed. The server part checks it too. */
@@ -19,3 +20,4 @@ export const ChangePasswordForm = notForDemoAdmin(RealPasswordForm);
 export const ContactForm = notForDemoAdmin(RealContactForm);
 export const DeleteAccount = notForDemoAdmin(RealDeleteAccount);
 export const NameForm = notForDemoAdmin(RealNameForm);
+export const RecoveryCodeForm = notForDemoAdmin(RealRecoveryCodeForm);

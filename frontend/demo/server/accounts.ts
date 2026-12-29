@@ -34,6 +34,7 @@ export class Accounts {
   readonly #signUps = new SingleUse<SignUp>();
   readonly #recoveries = new SingleUse<{ user: User; proofHash: string }>();
   readonly #changes = new SingleUse<{ user: User; hashes: Hashes; details: Details | undefined }>();
+  readonly #codeChanges = new SingleUse<{ user: User; hashes: Hashes; record: string }>();
 
   constructor(server: DemoServer) {
     this.#server = server;
@@ -178,6 +179,7 @@ export class Accounts {
       encryptedPrivateKey: String(body["encryptedPrivateKey"]),
       share2: String(body["share2"]),
       recoveryProofHash: String(body["recoveryProofHash"]),
+      recoveryCodeSaved: false,
       logins,
       encryptedDetails,
       madeUpDetails: null,
@@ -200,6 +202,7 @@ export class Accounts {
       throw new Refusal(401, "activation_failed");
     }
     user.state = "active";
+    user.recoveryCodeSaved = body["codeSaved"] === true;
     this.#server.record({ actorId: user.id, action: "user.activated", targetId: user.id });
     return undefined;
   }
@@ -286,6 +289,7 @@ export class Accounts {
     user.logins = this.#newLogins(this.#hashesOf(user), body);
     user.share2 = String(body["share2"]);
     user.recoveryProofHash = String(body["recoveryProofHash"]);
+    user.recoveryCodeSaved = true;
     this.#server.endSession();
     this.#server.record({ actorId: user.id, action: "recovery.finished", targetId: user.id });
     return undefined;
@@ -298,6 +302,33 @@ export class Accounts {
     const registrationResponses = this.#register(hashes, call.body["registrationRequests"]);
     const changeToken = this.#changes.add({ user, hashes, details: undefined });
     return { changeToken, registrationResponses, encryptedShare1 };
+  }
+
+  /** The code is made from new shares, so every login record needs its new first share. */
+  #startNewCode(call: Call, user: User) {
+    this.#refuseDemoAdmin(user);
+    const { encryptedShare1, registrationRecord: record } = this.checkPassword(call, user);
+    const hashes = this.#hashesOf(user);
+    const registrationResponses = this.#register(hashes, call.body["registrationRequests"]);
+    const changeToken = this.#codeChanges.add({ user, hashes, record });
+    const { encryptedPrivateKey, share2 } = user;
+    return { changeToken, registrationResponses, encryptedShare1, encryptedPrivateKey, share2 };
+  }
+
+  #finishNewCode({ body }: Call, user: User): undefined {
+    const change = this.#codeChanges.take(body["changeToken"]);
+    // Fails if the password, the code or a name was changed since the first step.
+    const isSame =
+      change?.user === user &&
+      Object.values(user.logins).some(({ registrationRecord }) => registrationRecord === change.record) &&
+      JSON.stringify(this.#hashesOf(user)) === JSON.stringify(change.hashes);
+    if (!isSame) throw new Refusal(403, "recovery_code_expired");
+    user.logins = this.#newLogins(change.hashes, body);
+    user.share2 = String(body["share2"]);
+    user.recoveryProofHash = String(body["recoveryProofHash"]);
+    user.recoveryCodeSaved = true;
+    this.#server.record({ actorId: user.id, action: "recovery.code_changed", targetId: user.id });
+    return undefined;
   }
 
   async #startContactChange(call: Call, user: User) {
@@ -367,6 +398,8 @@ export class Accounts {
     ["POST", /^\/password\/start$/, "member", (call, user) => this.#startPasswordChange(call, user)],
     ["POST", /^\/password\/finish$/, "member", (call, user) =>
       this.#finishChange(call, user, "password.changed")],
+    ["POST", /^\/account\/recovery-code\/start$/, "member", (call, user) => this.#startNewCode(call, user)],
+    ["POST", /^\/account\/recovery-code\/finish$/, "member", (call, user) => this.#finishNewCode(call, user)],
     ["PUT", /^\/account\/name$/, "member", (call, user) => this.#changeName(call, user)],
     ["POST", /^\/account\/contact\/start$/, "member", (call, user) => this.#startContactChange(call, user)],
     ["POST", /^\/account\/contact\/finish$/, "member", (call, user) =>

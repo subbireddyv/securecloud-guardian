@@ -224,6 +224,7 @@ export class DemoServer {
     ["GET", /^\/account$/, "member", async (_, user) => ({
       userId: user.id,
       ...(await this.#accounts.readDetails(user)),
+      recoveryCodeSaved: user.recoveryCodeSaved !== false,
       createdAt: user.createdAt,
       usedBytes: this.#usedBy(user.id),
       limitBytes: this.#limitOf(user),

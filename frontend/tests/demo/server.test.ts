@@ -4,6 +4,7 @@ import { DEMO_ADMIN, server, startDemo } from "../../demo/demo";
 import {
   changeContact,
   changePassword,
+  createRecoveryCode,
   deleteAccount,
   inviteAdmin,
   logIn,
@@ -27,9 +28,9 @@ const account = (username: string, phone: string): NewAccount => ({
   password: PASSWORD,
 });
 
-async function finish({ code, askedGroups, confirm }: NewRecoveryCode): Promise<string> {
-  await confirm(askedGroups.map((position) => code.split("-")[position] ?? ""));
-  return code;
+async function finish(recovery: NewRecoveryCode): Promise<string> {
+  await recovery.finish();
+  return recovery.code;
 }
 
 let maya: Session;
@@ -161,6 +162,8 @@ test("nobody can change, disable or delete the demo admin", async () => {
   await expect(changeContact(admin, password, { email: "x@example.com" })).rejects.toMatchObject(refused);
   await expect(admin.changeName("Other", "Name")).rejects.toMatchObject(refused);
   await expect(deleteAccount(admin, password)).rejects.toMatchObject(refused);
+  await expect(createRecoveryCode(admin, password)).rejects.toMatchObject(refused);
+  expect((await admin.account()).recoveryCodeSaved).toBe(true);
 
   const invite = await inviteAdmin(admin, password);
   await expect(inviteAdmin(admin, NEW_PASSWORD)).rejects.toMatchObject({ code: "login_failed" });
@@ -231,6 +234,37 @@ test("a new email, a new password and a recovery keep the files", async () => {
   await expect(recover("maya", mayasCode)).rejects.toMatchObject({ code: "recovery_failed" });
   await openMaya();
   expect(await names(maya)).toEqual(before);
+});
+
+test("a skipped code can be created later, and only the newest one works", async () => {
+  const skipped = await signUp(account("lara", "+12025550125"));
+  await skipped.skip();
+  const lara = await logIn("lara", PASSWORD);
+  expect((await lara.account()).recoveryCodeSaved).toBe(false);
+  await lara.upload(new Blob(["kept"]), "kept.txt");
+  await expect(createRecoveryCode(lara, NEW_PASSWORD)).rejects.toMatchObject({ code: "login_failed" });
+
+  const first = await createRecoveryCode(lara, PASSWORD);
+  const second = await createRecoveryCode(lara, PASSWORD);
+  // Nothing has changed until a code is saved.
+  expect((await lara.account()).recoveryCodeSaved).toBe(false);
+  expect((await recover("lara", skipped.code)).username).toBe("lara");
+  await second.finish();
+  await expect(first.finish()).rejects.toMatchObject({ code: "recovery_code_expired" });
+  expect((await lara.account()).recoveryCodeSaved).toBe(true);
+  for (const code of [skipped.code, first.code]) {
+    await expect(recover("lara", code)).rejects.toMatchObject({ code: "recovery_failed" });
+  }
+  // Every name still opens the keys and the encrypted details.
+  for (const name of ["lara", "lara@example.com", "+12025550125"]) {
+    const session = await logIn(name, PASSWORD);
+    expect((await session.account()).email).toBe("lara@example.com");
+    expect(await names(session)).toEqual(["kept.txt"]);
+  }
+  expect(await storedText()).not.toContain(second.code);
+  await (await recover("lara", second.code)).setPassword(NEW_PASSWORD);
+  // That page was closed before the end, so the old password still works.
+  await deleteAccount(await logIn("lara", PASSWORD), PASSWORD);
 });
 
 test("a deleted account leaves nothing, and its user ID stays taken", async () => {

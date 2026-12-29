@@ -88,6 +88,17 @@ test("an admin finds users by every detail, and the search is not sent", async (
   await expect(aliceRow).toContainText(alice.phone);
   await expect(aliceRow).toContainText("Active");
   await expect(aliceRow).toContainText(/ of .* GB/);
+  // A narrow column once broke "Admin" and "Disable" in the middle of the word.
+  await admin.setViewportSize({ width: 1280, height: 800 });
+  for (const text of [aliceRow.getByRole("button", { name: /^Disable/ }), aliceRow.getByText("Active")]) {
+    expect((await text.boundingBox())?.height).toBeLessThan(45);
+  }
+  const role = admin.getByRole("row").filter({ hasText: "(you)" }).getByRole("cell", { name: "Admin", exact: true });
+  expect(await role.evaluate((cell) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    return range.getClientRects().length;
+  })).toBe(1);
   const requests: string[] = [];
   admin.on("request", (request) => requests.push(request.url()));
   const search = admin.getByRole("searchbox", { name: "Search users" });

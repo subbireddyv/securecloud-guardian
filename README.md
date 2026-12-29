@@ -307,20 +307,21 @@ The [threat model](docs/threat-model.md) lists the attacks, the defences, and wh
 
 ## Tests
 
-**858 tests passed** in the last full run ([counts](results/checks.txt)):
+**980 tests passed** in the last full run ([counts](results/checks.txt)):
 
 | Part | Tests |
 |---|---|
-| Backend, with a real database | 368 |
-| Website and encryption | 158 |
-| Encryption again and the demo's splitting, in Chromium | 112 |
-| Whole app in Chromium, also with stopped nodes and damaged pieces | 84 |
+| Backend, with a real database | 434 |
+| Website and encryption | 166 |
+| Encryption again and the demo's own server, in Chromium | 118 |
+| Whole app in Chromium, also with stopped nodes, damaged pieces and a restored backup | 117 |
 | Activity service | 82 |
-| Storage node, login service | 41 |
-| Demo pages in Chromium | 13 |
+| Storage node, login service | 42 |
+| Demo pages in Chromium | 21 |
 
 They include keyboard use, phone size and accessibility rules. A script also searches the database, the
-logs and the nodes for passwords, keys and file names from the tests.
+logs and the nodes for passwords, keys and file names from the tests, and checks that names, emails and
+phone numbers are only in the tables for them.
 
 ## Speed
 

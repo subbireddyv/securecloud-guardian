@@ -120,6 +120,14 @@ test("everything works with the keyboard alone", async ({ page }) => {
   await keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Upload" })).toBeFocused();
   await keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Choose files" })).toBeFocused();
+  await keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Choose a folder" })).toBeFocused();
+  await keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Upload" })).toBeFocused();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await keyboard.press("Enter");
+  await keyboard.press("Enter");
   await expect(row(page, "keys.txt")).toBeVisible();
 
   await row(page, "keys.txt").getByRole("button", { name: "Delete" }).focus();

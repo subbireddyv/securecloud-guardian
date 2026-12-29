@@ -1,13 +1,13 @@
 Tests that passed in one full run of scripts\check.ps1. No test failed.
 Date: 2026-12-29
-Code: commit 40296c5
+Code: commit 524fc7e
 
-backend                              434
+backend                              454
 website, in Node.js                  166
-encryption and demo, in Chromium     118  (86 of them are the encryption tests again)
+encryption and demo, in Chromium     119  (86 of them are the encryption tests again)
 activity service                      82
-whole app in Chromium                117  (also with stopped nodes, damaged pieces, a restored backup and a 400 MiB file)
+whole app in Chromium                129  (also with stopped nodes, damaged pieces, a restored backup and a 400 MiB file)
 storage node                          26
 login service                         16
-demo pages in Chromium                21
-total                                980
+demo pages in Chromium                22
+total                               1014
